@@ -11,7 +11,9 @@
 #include <zephyr/usb/bos.h>
 
 #include <zephyr/logging/log.h>
+#if __has_include(<zephyr/app_version.h>)
 #include <zephyr/app_version.h>
+#endif
 #if __has_include(<variant.h>)
 #include <variant.h>
 #endif
@@ -39,17 +41,26 @@ USBD_DESC_PRODUCT_DEFINE(sample_product, CONFIG_USB_DEVICE_PRODUCT);
 USBD_DESC_SERIAL_NUMBER_DEFINE(sample_sn);
 /* doc string instantiation end */
 
+#ifdef APP_BUILD_VERSION
+/* The loader version, read by the host to check if the loader is up to date */
 USBD_DESC_CONFIG_DEFINE(fs_cfg_desc, STRINGIFY(APP_BUILD_VERSION));
 USBD_DESC_CONFIG_DEFINE(hs_cfg_desc, STRINGIFY(APP_BUILD_VERSION));
+#define ZARD_FS_CFG_DESC (&fs_cfg_desc)
+#define ZARD_HS_CFG_DESC (&hs_cfg_desc)
+#else
+/* Built as a module without a version file: no configuration string */
+#define ZARD_FS_CFG_DESC NULL
+#define ZARD_HS_CFG_DESC NULL
+#endif
 
 /* doc configuration instantiation start */
 static const uint8_t attributes = 0;
 
 /* Full speed configuration */
-USBD_CONFIGURATION_DEFINE(sample_fs_config, attributes, 250, &fs_cfg_desc);
+USBD_CONFIGURATION_DEFINE(sample_fs_config, attributes, 250, ZARD_FS_CFG_DESC);
 
 /* High speed configuration */
-USBD_CONFIGURATION_DEFINE(sample_hs_config, attributes, 250, &hs_cfg_desc);
+USBD_CONFIGURATION_DEFINE(sample_hs_config, attributes, 250, ZARD_HS_CFG_DESC);
 /* doc configuration instantiation end */
 
 /*
