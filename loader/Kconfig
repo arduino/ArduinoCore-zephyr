@@ -38,4 +38,12 @@ config ARDUINO_NATIVE_SKETCH_MAX_SIZE
 	depends on ARCH_POSIX
 	default 0x400000
 
+config WATCHDOG_KEEPALIVE_MS
+	int "Timeout of the watchdog started by MCUboot"
+	depends on WATCHDOG
+	default 0
+	help
+	  Set by sysbuild to SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS, the timeout
+	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
+
 rsource "ota/Kconfig"
