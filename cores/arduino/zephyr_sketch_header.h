@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#pragma once
+
 #include <stdint.h>
 
 struct sketch_header_v1 {
@@ -23,4 +25,20 @@ struct sketch_header_v1 {
 #define SKETCH_VERSION_LATEST 0x1
 #define SKETCH_MAGIC          0x2341
 
+/*
+ * Boot mode value stored in the Zephyr boot mode retention area by the sketch
+ * (on a 1200 bps touch) to request DFU mode from the loader after the reset.
+ * 0 and 1 are Zephyr's NORMAL and BOOTLOADER modes (the latter is used by
+ * MCUboot): any other value is ignored by MCUboot and reaches the loader.
+ */
+#define LOADER_DFU_BOOT_MODE 120
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 int sketch_header_v1_verify(const struct sketch_header_v1 *hdr);
+
+#ifdef __cplusplus
+}
+#endif

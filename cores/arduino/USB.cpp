@@ -9,11 +9,25 @@
 #include <zephyr/drivers/uart/cdc_acm.h>
 #include <zephyr/usb/usb_device.h>
 #include <SerialUSB.h>
+#ifdef CONFIG_RETENTION_BOOT_MODE
+#include <zephyr/retention/bootmode.h>
+#endif
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+#include "zephyr_sketch_header.h"
+#endif
 
 #if ZARD_BOARD_HAS_SERIALUSB
 const struct device *const usb_dev = DEVICE_DT_GET(ZARD_SERIALUSB_PHANDLE);
 
+/* Enter a bootloader after the reset, as the loader's own default: the loader
+ * DFU, if the loader has it, else MCUboot's recovery, through the retention
+ * boot mode. */
 void __attribute__((weak)) _on_1200_bps() {
+#if defined(CONFIG_USE_DFU_FLASH_UPDATES)
+	bootmode_set(LOADER_DFU_BOOT_MODE);
+#elif defined(CONFIG_BOOTLOADER_MCUBOOT) && defined(CONFIG_RETENTION_BOOT_MODE)
+	bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
+#endif
 	NVIC_SystemReset();
 }
 
