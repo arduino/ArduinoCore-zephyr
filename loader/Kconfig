@@ -58,5 +58,39 @@ config USE_NETWORK_LED_TRACKER
 	  board has its LED: the led-ethernet alias with NET_L2_ETHERNET, the
 	  led-wifi alias with WIFI. At least one of them is needed.
 
+choice LOADER_PADDING
+	prompt "Padding of the loader image"
+	default LOADER_PADDING_NONE
+	help
+	  The linker script can pad the end of the loader image with 0xFF, up to
+	  a multiple of a given size. When the sketch is squashed after the
+	  loader, a multiple of the flash erase size makes it start on an erase
+	  block boundary. Padding needs CONFIG_LINKER_LAST_SECTION_ID=n.
+	  The image is always extended to the next multiple: if its size already
+	  is a multiple, a full block of padding is added.
+
+config LOADER_PADDING_NONE
+	bool "No padding"
+
+config LOADER_PADDING_ERASE_BLOCK
+	bool "Pad to a multiple of the flash erase size"
+	help
+	  The erase size is the one of the flash node containing slot0_partition.
+
+config LOADER_PADDING_CUSTOM
+	bool "Pad to a multiple of a custom size"
+
+endchoice
+
+config LOADER_PADDING_CUSTOM_SIZE
+	int "Size the loader image is padded to a multiple of, in bytes"
+	depends on LOADER_PADDING_CUSTOM
+	range 4 1048576
+	default 4096
+	help
+	  The size of the loader image is rounded up to a multiple of this value.
+	  To have a squashed sketch starting on an erase block boundary, it must
+	  be a multiple of the flash erase size.
+
 rsource "ota/Kconfig"
 rsource "Kconfig.arduino_iotcloud"
