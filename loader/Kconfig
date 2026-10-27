@@ -46,4 +46,11 @@ config WATCHDOG_KEEPALIVE_MS
 	  Set by sysbuild to SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS, the timeout
 	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
 
+config USE_NETWORK_LED_TRACKER
+	bool "Enable LED blinking depending on network activity"
+	help
+	  Polls the statistics of the ethernet and Wi-Fi interfaces and drives
+	  two status LEDs. It needs led_ethernet and led_wifi aliases and
+	  CONFIG_NET_STATISTICS in the board/variant configuration.
+
 rsource "ota/Kconfig"
