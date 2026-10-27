@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <zephyr/llext/symbol.h>
 #include <zephyr/usb/usb_device.h>
+#include <zephyr/retention/bootmode.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -607,4 +608,8 @@ EXPORT_SYMBOL(nvs_mount);
 #ifdef CONFIG_CRC32_IEEE
 #include <zephyr/sys/crc.h>
 EXPORT_SYMBOL(crc32_ieee_update);
+#endif
+
+#if defined(CONFIG_RETENTION_BOOT_MODE)
+EXPORT_SYMBOL(bootmode_set);
 #endif

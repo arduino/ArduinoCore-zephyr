@@ -40,6 +40,12 @@ extern struct k_thread z_main_thread;
 #define SKETCH_RAM_BUFFER_LEN 131072
 
 #include "sketch_layout.h"
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+#include "dfu_flash_updates.h"
+#endif
+#ifdef CONFIG_RETENTION_BOOT_MODE
+#include <zephyr/retention/bootmode.h>
+#endif
 
 /* Need to replicate logic from zephyrSerial.h to avoid C++ here */
 #define ZARD_BOARD_HAS_SERIALUSB                                                                   \
@@ -52,10 +58,22 @@ const struct device *const usb_dev =
 	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), cdc_acm_serial, 0));
 
 #include <zephyr/usb/usbd.h>
+#include <zephyr/sys/reboot.h>
 struct usbd_context *usbd_init_device(usbd_msg_cb_t msg_cb);
 static struct usbd_context *_usbd = NULL;
 
 int usbd_config_set(struct usbd_context *uds_ctx, uint8_t new_cfg);
+
+/* Enter a bootloader after the reset: the loader DFU, if the loader has it,
+ * else MCUboot's recovery, through the retention boot mode. */
+__attribute__((weak)) void _on_1200_bps(void) {
+#if defined(CONFIG_USE_DFU_FLASH_UPDATES)
+	(void)bootmode_set(LOADER_DFU_BOOT_MODE);
+#elif defined(CONFIG_BOOTLOADER_MCUBOOT) && defined(CONFIG_RETENTION_BOOT_MODE)
+	(void)bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
+#endif
+	sys_reboot(SYS_REBOOT_COLD);
+}
 
 int loader_usb_disable() {
 	if (_usbd == NULL) {
@@ -74,10 +92,27 @@ int loader_usb_disable() {
 	return err;
 }
 
+/* The 1200-bps touch arrives in a USB callback: reset from a work item instead. */
+static void bootloader_reset_work_handler(struct k_work *work) {
+	ARG_UNUSED(work);
+	_on_1200_bps();
+}
+
+static K_WORK_DELAYABLE_DEFINE(bootloader_reset_work, bootloader_reset_work_handler);
+
 static void loader_usb_msg_cb(struct usbd_context *const ctx, const struct usbd_msg *msg) {
 	if (usbd_can_detect_vbus(ctx)) {
 		if (msg->type == USBD_MSG_VBUS_READY) {
 			usbd_enable(ctx);
+		}
+	}
+
+	if (msg->type == USBD_MSG_CDC_ACM_LINE_CODING) {
+		uint32_t baudrate;
+
+		if (uart_line_ctrl_get(usb_dev, UART_LINE_CTRL_BAUD_RATE, &baudrate) == 0 &&
+			baudrate == 1200) {
+			k_work_schedule(&bootloader_reset_work, K_MSEC(100));
 		}
 	}
 }
@@ -336,7 +371,11 @@ static int loader(const struct shell *sh) {
 
 	if (!sketch_valid) {
 		recoverable_error_led();
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+		wait_for_dfu_update();
+#else
 		return -EINVAL;
+#endif
 	}
 
 	size_t sketch_buf_len = sketch_hdr->len;
@@ -526,6 +565,12 @@ int main(void) {
 #endif
 #ifndef CONFIG_ARCH_POSIX
 	retrieve_flash_info();
+#endif
+
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+	if (check_dfu_mode_requested()) {
+		wait_for_dfu_update();
+	}
 #endif
 
 	int rc = loader(NULL);
