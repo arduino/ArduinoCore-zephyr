@@ -9,6 +9,10 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/watchdog.h>
 #include <zephyr/logging/log.h>
+#if defined(CONFIG_LOADER_TRIAL_WINDOW_MS) && (CONFIG_LOADER_TRIAL_WINDOW_MS > 0)
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/sys/reboot.h>
+#endif
 LOG_MODULE_REGISTER(watchdog_feeding);
 
 /* Only compiled if sysbuild made MCUboot start the watchdog */
@@ -47,17 +51,39 @@ static void watchdog_feed_thread(void *p1, void *p2, void *p3) {
 	/* Automatically calculate a safe feed interval */
 	uint32_t feed_interval = CONFIG_WATCHDOG_KEEPALIVE_MS / 4;
 
+#if defined(CONFIG_LOADER_TRIAL_WINDOW_MS) && (CONFIG_LOADER_TRIAL_WINDOW_MS > 0)
+	/* A test image (MCUboot swap modes) must call ota_confirm() in time, or
+	 * MCUboot swaps the previous image back on the reboot. */
+	const int64_t deadline = k_uptime_get() + CONFIG_LOADER_TRIAL_WINDOW_MS;
+
+	while (!boot_is_img_confirmed()) {
+		if (k_uptime_get() >= deadline) {
+			LOG_WRN("Test image not confirmed, reverting");
+			sys_reboot(SYS_REBOOT_WARM);
+		}
+		wdt_feed(wdt_dev, wdt_channel_id);
+		k_msleep(MIN(feed_interval, 1000U));
+	}
+#endif
+
 	while (1) {
 		wdt_feed(wdt_dev, wdt_channel_id);
 		k_msleep(feed_interval);
 	}
 }
 
+/* The trial window also reads the image state and may reboot. */
+#if defined(CONFIG_LOADER_TRIAL_WINDOW_MS) && (CONFIG_LOADER_TRIAL_WINDOW_MS > 0)
+#define WDT_THREAD_STACK_SIZE 1024
+#else
+#define WDT_THREAD_STACK_SIZE 256
+#endif
+
 /*
  * Statically allocate and start the thread at boot with the highest
  * application priority, so a busy sketch does not starve it.
  */
-K_THREAD_DEFINE(wdt_thread_id, 256, watchdog_feed_thread, NULL, NULL, NULL,
+K_THREAD_DEFINE(wdt_thread_id, WDT_THREAD_STACK_SIZE, watchdog_feed_thread, NULL, NULL, NULL,
 				K_HIGHEST_APPLICATION_THREAD_PRIO, 0, 0);
 
 #endif /* CONFIG_WATCHDOG_KEEPALIVE_MS */
