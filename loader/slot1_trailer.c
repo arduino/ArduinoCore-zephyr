@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#if defined(CONFIG_USE_DFU_FLASH_UPDATES)
+#if defined(CONFIG_OTA_BACKEND_MCUBOOT) || defined(CONFIG_USE_DFU_FLASH_UPDATES)
 
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/drivers/flash.h>
@@ -17,6 +17,10 @@ off_t slot1_trailer_offset(const struct flash_area *fa) {
 #else
 	return boot_get_trailer_status_offset(fa->fa_size);
 #endif
+}
+
+size_t slot1_max_image_size(const struct flash_area *fa, size_t img_start) {
+	return (size_t)slot1_trailer_offset(fa) - img_start;
 }
 
 int slot1_erase_trailer(const struct flash_area *fa) {

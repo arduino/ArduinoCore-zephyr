@@ -24,4 +24,10 @@ off_t slot1_trailer_offset(const struct flash_area *fa);
  */
 int slot1_erase_trailer(const struct flash_area *fa);
 
+/*
+ * Largest image that fits in fa when it starts at img_start (one sector in,
+ * with swap-using-offset): it must end before the trailer, as for the USB DFU.
+ */
+size_t slot1_max_image_size(const struct flash_area *fa, size_t img_start);
+
 #endif

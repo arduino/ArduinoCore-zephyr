@@ -10,6 +10,10 @@ board running the Zephyr core.  Two kinds of update:
   next boot the Arduino bootloader (the one shipped with the board, also used
   by the mbed core) writes it to internal flash.  Use it when the core
   version changed, since a sketch must run on the loader it was built for.
+- **MCUboot boards** — the sketch is part of the loader
+  image, so sketch and full updates are the same: the examples stream the
+  signed image into MCUboot's secondary slot and MCUboot installs it on the
+  next boot.
 
 This is a pull model: the sketch downloads the update when it decides to.
 Nothing appears in the IDE port list, and the board only updates when your
@@ -22,7 +26,8 @@ sketch runs the OTA code.
   library: install it from the Library Manager.
 - The loader must be built with `CONFIG_OTA=y` (the default on the boards
   above).
-- Run `FlashFormat` (in `libraries/Storage/examples/`) once before using OTA.
+- Except on MCUboot boards: run `FlashFormat` (in `libraries/Storage/examples/`)
+  once before using OTA.
   It creates the MBR partition table and formats the FAT filesystems on QSPI
   that both the Zephyr loader and the bootloader depend on.
 
@@ -56,6 +61,7 @@ Every build writes these files to the build folder, named after the sketch:
 |---|---|
 | `<sketch>.ino.elf-zsk.bin` | sketch-only update (`OTA_SKETCH`) |
 | `<sketch>.ino.elf-zsk.bin-bundle.bin` | loader + sketch update (`OTA_LOADER`) |
+| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed |
 | `*.ota`, `*.lzss.ota` | Arduino Cloud OTA format, **not** used by these examples |
 
 Serve the build folder directly and request `/<sketch>.ino.elf-zsk.bin` (or
@@ -128,6 +134,27 @@ After a reset in the middle of a download, start again from
   `unsigned long t = millis(); while (!Serial && millis() - t < 5000) {}`.
 - The download is plain HTTP, with no authentication and no signature.
   Use it only on a network you trust.
+
+## Failed updates on MCUboot boards
+
+MCUboot swaps an update in as a test (swap-using-offset):
+
+- A truncated download or a file that is not an MCUboot image is refused by
+  `ota_write_end()` or `ota_*_ready()`; nothing changes.
+- An image whose hash or signature does not verify is erased by MCUboot and
+  the running sketch keeps booting.
+- A valid image runs once as a test. The loader confirms it after
+  `CONFIG_LOADER_CONFIRM_DELAY_MS` (10 s) from its lowest-priority thread,
+  or the sketch confirms earlier with `ota_confirm()`. If the board resets
+  before that (a crash, or the watchdog after a lockup) MCUboot swaps the
+  previous image back.
+- Until the running image is confirmed, `ota_write_begin()` fails with
+  `-EBUSY`: slot1 holds the image to revert to.
+- A USB upload (double-tap reset, or `arduino-cli upload`) overwrites the
+  running image for good, without a swap.
+
+Use `<sketch>.ino.signed.elf-zsk.bin`, not the `.signed.dfu.` copy: that one
+is padded for USB uploads.
 
 ## Examples
 
