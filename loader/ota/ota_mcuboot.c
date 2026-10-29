@@ -5,13 +5,11 @@
  */
 
 /*
- * OTA through MCUboot: the update is a full MCUboot image (loader + sketch,
- * hash-only or signed) streamed into slot1. MCUboot verifies it on the next
- * boot; an image it rejects is erased and the running one keeps booting. In
- * swap modes the new image runs as a test and is swapped back on the next
- * reset unless confirmed (ota_confirm() or the loader's confirm thread); in
- * overwrite-only it replaces slot0 for good. Sketch and loader updates are the
- * same image.
+ * OTA through MCUboot: the update is a full MCUboot image (loader + sketch)
+ * streamed into slot1. MCUboot verifies it on the next boot; an image it
+ * rejects is erased and the running one keeps booting. In swap modes the new
+ * image runs as a test until the sketch calls ota_confirm(); in overwrite-only
+ * it replaces slot0 for good.
  */
 
 #include <errno.h>
@@ -23,6 +21,7 @@
 #include <ota.h>
 
 #include "../slot1_trailer.h"
+#include "../mcuboot_confirm.h"
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(ota_mcuboot, CONFIG_OTA_LOG_LEVEL);
@@ -53,7 +52,8 @@ int ota_write_begin(enum ota_type type, size_t size) {
 	staged = false;
 
 	/* A test image not confirmed yet: slot1 holds the image to revert to. */
-	if (!boot_is_img_confirmed()) {
+	/* Also on a trailer read error: slot1 may hold the image to revert to. */
+	if (mcuboot_test_image() != 0) {
 		LOG_ERR("running image not confirmed, call ota_confirm() first");
 		return -EBUSY;
 	}
@@ -203,7 +203,8 @@ int ota_loader_start(void) {
 }
 
 int ota_confirm(void) {
-	if (boot_is_img_confirmed()) {
+	/* Not a test image: confirmed, or a torn trailer MCUboot keeps anyway. */
+	if (mcuboot_test_image() == 0) {
 		return 0;
 	}
 
