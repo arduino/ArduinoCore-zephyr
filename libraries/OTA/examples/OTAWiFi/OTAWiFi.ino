@@ -10,6 +10,9 @@
  *
  *   python3 -m http.server 8000 --directory <sketch folder>/build/<fqbn>
  *
+ * On boards booted by MCUboot, sketch and full updates are the
+ * same: serve "<sketch>.ino.signed.elf-zsk.bin" for either.
+ *
  * Needs the ArduinoHttpClient library.  See libraries/OTA/README.md for
  * details.
  *
