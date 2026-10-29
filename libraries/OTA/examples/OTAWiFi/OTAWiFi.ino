@@ -106,6 +106,9 @@ void setup() {
     delay(5000);
   }
 
+  // Online again: keep this sketch if MCUboot installed it as a test.
+  ota_confirm();
+
   Serial.print("Downloading ");
   Serial.println(path);
   long len = download();
