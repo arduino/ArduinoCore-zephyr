@@ -80,4 +80,17 @@ config LOADER_PADDING_CUSTOM_SIZE
 	  To have a squashed sketch starting on an erase block boundary, it must
 	  be a multiple of the flash erase size.
 
+config USE_LOADER_AND_BINARY_SQUASHED
+	bool "Loader and sketch share a single squashed flash image"
+	help
+	  Enable this when the loader and the sketch are packed together into
+	  a single signed MCUboot image, stored in slot0_partition. The sketch
+	  follows the loader, so its position and the flash geometry are only
+	  known at runtime: the loader reads them from the layout record that
+	  zephyr-sketch-tool stores after the MCUboot image header (see
+	  loader/sketch_layout.h), instead of using the user_sketch partition
+	  and the retained sketch_base_addr/sketch_max_size symbols.
+	  Enable this in the board/variant configuration (e.g. the variant's
+	  .conf file), not here.
+
 rsource "ota/Kconfig"
