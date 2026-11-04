@@ -9,6 +9,8 @@ config ARDUINO_IOTCLOUD
 	depends on NETWORKING
 	depends on NET_TCP
 	depends on NET_SOCKETS
+	select CRC_DRIVER
+	select CRC_DRIVER_HAS_CRC32_IEEE
 	help
 	  Enable the Arduino IoT Cloud support and bring in zephyr packages required to run it
 
