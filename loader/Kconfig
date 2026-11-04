@@ -47,3 +47,4 @@ config WATCHDOG_KEEPALIVE_MS
 	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
 
 rsource "ota/Kconfig"
+rsource "Kconfig.arduino_iotcloud"
