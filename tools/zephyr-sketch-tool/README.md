@@ -68,3 +68,9 @@ After the 32 bytes of the MCUboot header, the tool stores a layout record
 signature, and a flag telling if the sketch starts on an erase block boundary)
 that the loader reads at runtime; its format is described in
 `loader/sketch_layout.h`.
+
+With `--dfu_offset N`, the squashed image is also written with a `.signed.dfu`
+modifier, starting with `N` bytes of `0xFF`. MCUboot's swap-using-offset mode
+expects an update one sector into the secondary slot, while its USB DFU writes
+the download from the start of the slot: this copy lands the image at the
+right place.
