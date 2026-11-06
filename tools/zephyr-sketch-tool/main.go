@@ -74,6 +74,7 @@ func main() {
 	var pem_file = flag.String("pem_file", "", "Path to the PEM file containing keys")
 	var erase_size = flag.Uint("erase_size", 0, "[squash] Flash erase size in bytes")
 	var image_version = flag.String("image_version", "1.0.0.0", "Image version for the header (default 1.0.0.0)")
+	var dfu_offset = flag.Uint("dfu_offset", 0, "[squash] Also write a .signed.dfu copy starting with this many 0xFF bytes")
 
 	cli.ParseFlags()
 
@@ -101,7 +102,7 @@ func main() {
 			cli.Fatal("--loader_bin is required when --squash is used")
 		}
 		fmt.Printf("Running squash process without a sketch file.\n")
-		signAndSquash(*loader_bin, "", *pem_file, *erase_size, *headerSize, *slotSize, *image_version)
+		signAndSquash(*loader_bin, "", *pem_file, *erase_size, *headerSize, *slotSize, *image_version, 0)
 		return
 	}
 
@@ -200,7 +201,7 @@ func main() {
 		if *loader_bin == "" {
 			cli.Fatal("--loader_bin is required when --squash is used")
 		}
-		signAndSquash(*loader_bin, newFilename, *pem_file, *erase_size, *headerSize, *slotSize, *image_version)
+		signAndSquash(*loader_bin, newFilename, *pem_file, *erase_size, *headerSize, *slotSize, *image_version, *dfu_offset)
 	}
 }
 
@@ -217,7 +218,7 @@ func main() {
  *  If the loader is padded to a multiple of the erase size, the sketch starts
  *  on an erase block boundary and the layout record tells it to the loader.
  */
-func signAndSquash(loaderBinFile string, sketchBinFile string, pemFile string, eraseSize uint, headerSize uint, slotSize uint, versionStr string) {
+func signAndSquash(loaderBinFile string, sketchBinFile string, pemFile string, eraseSize uint, headerSize uint, slotSize uint, versionStr string, dfuOffset uint) {
 	fmt.Printf("\n--- Starting Squash & Sign Process ---\n")
 	var output_file string = "undefined"
 
@@ -376,6 +377,20 @@ func signAndSquash(loaderBinFile string, sketchBinFile string, pemFile string, e
 
 	fmt.Println("   === IMAGE built and signed successfully")
 	fmt.Printf("   === Output file: %s\n", output_file)
+
+	/*
+	 * MCUboot swap-using-offset expects an update one sector into the
+	 * secondary slot, but its USB DFU writes the download from the start of
+	 * the slot: give DFU a copy with that sector left erased in front.
+	 */
+	if dfuOffset > 0 && sketchBinFile != "" {
+		dfuImg := append(bytes.Repeat([]byte{0xFF}, int(dfuOffset)), signed...)
+		dfuFile := strings.Replace(output_file, ".signed.", ".signed.dfu.", 1)
+		if err := os.WriteFile(dfuFile, dfuImg, 0644); err != nil {
+			cli.Fatal("failed to write DFU file (%s): %v", dfuFile, err)
+		}
+		fmt.Printf("   === DFU file: %s\n", dfuFile)
+	}
 }
 
 // appendTLVs handles the exact struct packing required by MCUboot
