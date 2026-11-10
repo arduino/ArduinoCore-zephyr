@@ -55,7 +55,8 @@ public:
 	void setGatewayIP(const IPAddress gateway);
 	void setDnsServerIP(const IPAddress dns_server);
 
-	int begin(bool blocking = true, uint64_t additional_event_mask = 0);
+	int begin(bool blocking = true, uint64_t additional_event_mask = 0,
+			  unsigned long timeout = 10000);
 
 	void end();
 	virtual bool disconnect();
