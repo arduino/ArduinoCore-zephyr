@@ -64,15 +64,36 @@ void NetworkInterface::MACAddress(uint8_t *mac) {
 	memcpy(mac, netif->if_dev->link_addr.addr, netif->if_dev->link_addr.len);
 }
 
+// The primary IPv4 address, if the interface has one in use: a lost DHCP
+// lease leaves the address in place, only marked as unused
+struct net_if_addr_ipv4 *NetworkInterface::primaryIPv4() {
+	if (netif == NULL || netif->config.ip.ipv4 == NULL ||
+		!netif->config.ip.ipv4->unicast[0].ipv4.is_used) {
+		return NULL;
+	}
+	return &netif->config.ip.ipv4->unicast[0];
+}
+
 IPAddress NetworkInterface::localIP() {
-	return IPAddress(netif->config.ip.ipv4->unicast[0].ipv4.address.in_addr.s_addr);
+	struct net_if_addr_ipv4 *addr = primaryIPv4();
+	if (addr == NULL) {
+		return arduino::INADDR_NONE;
+	}
+	return IPAddress(addr->ipv4.address.in_addr.s_addr);
 }
 
 IPAddress NetworkInterface::subnetMask() {
-	return IPAddress(netif->config.ip.ipv4->unicast[0].netmask.s_addr);
+	struct net_if_addr_ipv4 *addr = primaryIPv4();
+	if (addr == NULL) {
+		return arduino::INADDR_NONE;
+	}
+	return IPAddress(addr->netmask.s_addr);
 }
 
 IPAddress NetworkInterface::gatewayIP() {
+	if (netif == NULL || netif->config.ip.ipv4 == NULL) {
+		return arduino::INADDR_NONE;
+	}
 	return IPAddress(netif->config.ip.ipv4->gw.s_addr);
 }
 
@@ -135,6 +156,10 @@ bool NetworkInterface::disconnect() {
 
 void NetworkInterface::config(const IPAddress ip, const IPAddress dns_server,
 							  const IPAddress gateway, const IPAddress subnet) {
+	if (netif == nullptr) {
+		LOG_ERR("No network interface: call begin() first");
+		return;
+	}
 	setLocalIP(ip);
 	setDnsServerIP(dns_server);
 	setGatewayIP(gateway);
@@ -144,6 +169,11 @@ void NetworkInterface::config(const IPAddress ip, const IPAddress dns_server,
 void NetworkInterface::setLocalIP(const IPAddress ip) {
 	struct in_addr addr;
 	addr.s_addr = ip;
+
+	if (netif == nullptr) {
+		LOG_ERR("No network interface: call begin() first");
+		return;
+	}
 
 	if (!net_if_ipv4_addr_add(netif, &addr, NET_ADDR_MANUAL, 0)) {
 		LOG_ERR("Failed to set local IP address");
@@ -157,11 +187,17 @@ void NetworkInterface::setSubnetMask(const IPAddress subnet) {
 	struct in_addr netmask_addr;
 	netmask_addr.s_addr = subnet;
 
+	if (netif == nullptr) {
+		LOG_ERR("No network interface: call begin() first");
+		return;
+	}
+
 	// The netmask is bound to an address: use the one set with setLocalIP(),
 	// or the current primary one (e.g. assigned by DHCP), as localIP() does
 	struct in_addr addr = local_ip;
-	if (addr.s_addr == 0 && netif->config.ip.ipv4 != nullptr) {
-		addr = netif->config.ip.ipv4->unicast[0].ipv4.address.in_addr;
+	struct net_if_addr_ipv4 *primary = primaryIPv4();
+	if (addr.s_addr == 0 && primary != nullptr) {
+		addr = primary->ipv4.address.in_addr;
 	}
 
 	if (addr.s_addr == 0 || !net_if_ipv4_set_netmask_by_addr(netif, &addr, &netmask_addr)) {
@@ -174,6 +210,11 @@ void NetworkInterface::setSubnetMask(const IPAddress subnet) {
 void NetworkInterface::setGatewayIP(const IPAddress gateway) {
 	struct in_addr gw_addr;
 	gw_addr.s_addr = gateway;
+
+	if (netif == nullptr) {
+		LOG_ERR("No network interface: call begin() first");
+		return;
+	}
 	net_if_ipv4_set_gw(netif, &gw_addr);
 	LOG_INF("Gateway IP set: %s", gateway.toString().c_str());
 }
