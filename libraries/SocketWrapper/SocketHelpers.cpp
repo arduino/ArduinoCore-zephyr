@@ -57,6 +57,15 @@ void NetworkInterface::enable_dhcpv4_server(struct net_if *netif, const char *_n
 	LOG_INF("DHCPv4 server started...\n");
 }
 
+// Log an error and return false if no interface was selected yet
+bool NetworkInterface::requireNetif() {
+	if (netif == nullptr) {
+		LOG_ERR("No network interface: call begin() first");
+		return false;
+	}
+	return true;
+}
+
 void NetworkInterface::MACAddress(uint8_t *mac) {
 	if (netif == NULL || netif->if_dev == NULL || mac == NULL) {
 		return;
@@ -64,15 +73,36 @@ void NetworkInterface::MACAddress(uint8_t *mac) {
 	memcpy(mac, netif->if_dev->link_addr.addr, netif->if_dev->link_addr.len);
 }
 
+// The primary IPv4 address, if the interface has one in use: a lost DHCP
+// lease leaves the address in place, only marked as unused
+struct net_if_addr_ipv4 *NetworkInterface::primaryIPv4() {
+	if (netif == nullptr || netif->config.ip.ipv4 == nullptr ||
+		!netif->config.ip.ipv4->unicast[0].ipv4.is_used) {
+		return nullptr;
+	}
+	return &netif->config.ip.ipv4->unicast[0];
+}
+
 IPAddress NetworkInterface::localIP() {
-	return IPAddress(netif->config.ip.ipv4->unicast[0].ipv4.address.in_addr.s_addr);
+	struct net_if_addr_ipv4 *addr = primaryIPv4();
+	if (addr == nullptr) {
+		return arduino::INADDR_NONE;
+	}
+	return IPAddress(addr->ipv4.address.in_addr.s_addr);
 }
 
 IPAddress NetworkInterface::subnetMask() {
-	return IPAddress(netif->config.ip.ipv4->unicast[0].netmask.s_addr);
+	struct net_if_addr_ipv4 *addr = primaryIPv4();
+	if (addr == nullptr) {
+		return arduino::INADDR_NONE;
+	}
+	return IPAddress(addr->netmask.s_addr);
 }
 
 IPAddress NetworkInterface::gatewayIP() {
+	if (netif == nullptr || netif->config.ip.ipv4 == nullptr) {
+		return arduino::INADDR_NONE;
+	}
 	return IPAddress(netif->config.ip.ipv4->gw.s_addr);
 }
 
@@ -93,6 +123,10 @@ void NetworkInterface::setMACAddress(const uint8_t *mac) {
 		return;
 	}
 
+	if (!requireNetif()) {
+		return;
+	}
+
 	net_if_down(netif); // Ensure the interface is down before changing the MAC address
 
 	int ret = net_mgmt(NET_REQUEST_ETHERNET_SET_MAC_ADDRESS, netif, &params, sizeof(params));
@@ -106,6 +140,9 @@ void NetworkInterface::setMACAddress(const uint8_t *mac) {
 }
 
 int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask) {
+	if (!requireNetif()) {
+		return 0;
+	}
 	if (!net_if_is_up(netif)) {
 		net_if_up(netif);
 	}
@@ -130,11 +167,17 @@ void NetworkInterface::end() {
 }
 
 bool NetworkInterface::disconnect() {
+	if (!requireNetif()) {
+		return false;
+	}
 	return (net_if_down(netif) == 0);
 }
 
 void NetworkInterface::config(const IPAddress ip, const IPAddress dns_server,
 							  const IPAddress gateway, const IPAddress subnet) {
+	if (!requireNetif()) {
+		return;
+	}
 	setLocalIP(ip);
 	setDnsServerIP(dns_server);
 	setGatewayIP(gateway);
@@ -144,6 +187,10 @@ void NetworkInterface::config(const IPAddress ip, const IPAddress dns_server,
 void NetworkInterface::setLocalIP(const IPAddress ip) {
 	struct in_addr addr;
 	addr.s_addr = ip;
+
+	if (!requireNetif()) {
+		return;
+	}
 
 	if (!net_if_ipv4_addr_add(netif, &addr, NET_ADDR_MANUAL, 0)) {
 		LOG_ERR("Failed to set local IP address");
@@ -157,11 +204,16 @@ void NetworkInterface::setSubnetMask(const IPAddress subnet) {
 	struct in_addr netmask_addr;
 	netmask_addr.s_addr = subnet;
 
+	if (!requireNetif()) {
+		return;
+	}
+
 	// The netmask is bound to an address: use the one set with setLocalIP(),
 	// or the current primary one (e.g. assigned by DHCP), as localIP() does
 	struct in_addr addr = local_ip;
-	if (addr.s_addr == 0 && netif->config.ip.ipv4 != nullptr) {
-		addr = netif->config.ip.ipv4->unicast[0].ipv4.address.in_addr;
+	struct net_if_addr_ipv4 *primary = primaryIPv4();
+	if (addr.s_addr == 0 && primary != nullptr) {
+		addr = primary->ipv4.address.in_addr;
 	}
 
 	if (addr.s_addr == 0 || !net_if_ipv4_set_netmask_by_addr(netif, &addr, &netmask_addr)) {
@@ -174,6 +226,10 @@ void NetworkInterface::setSubnetMask(const IPAddress subnet) {
 void NetworkInterface::setGatewayIP(const IPAddress gateway) {
 	struct in_addr gw_addr;
 	gw_addr.s_addr = gateway;
+
+	if (!requireNetif()) {
+		return;
+	}
 	net_if_ipv4_set_gw(netif, &gw_addr);
 	LOG_INF("Gateway IP set: %s", gateway.toString().c_str());
 }
