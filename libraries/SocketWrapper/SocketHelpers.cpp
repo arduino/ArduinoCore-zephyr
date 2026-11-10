@@ -126,7 +126,7 @@ void NetworkInterface::setMACAddress(const uint8_t *mac) {
 	net_if_up(netif); // Bring the interface back up after changing the MAC address
 }
 
-int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask) {
+int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask, unsigned long timeout) {
 	if (!net_if_is_up(netif)) {
 		net_if_up(netif);
 	}
@@ -138,12 +138,16 @@ int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask) {
 	// and register multiple event masks with event_handler instead.
 	ARG_UNUSED(additional_event_mask);
 
-	int ret = 0;
-	if (blocking && netif->config.dhcpv4.state != NET_DHCPV4_BOUND) {
-		ret = net_mgmt_event_wait_on_iface(netif, NET_EVENT_IPV4_DHCP_BOUND, NULL, NULL, NULL,
-										   K_SECONDS(10));
+	if (!blocking) {
+		return 1;
 	}
-	return (ret == 0) ? 1 : 0;
+	if (netif->config.dhcpv4.state != NET_DHCPV4_BOUND) {
+		net_mgmt_event_wait_on_iface(netif, NET_EVENT_IPV4_DHCP_BOUND, NULL, NULL, NULL,
+									 K_MSEC(timeout));
+	}
+	// Check the state, not the wait: the lease can be bound after the check
+	// above but before the wait starts, and then no event comes
+	return (netif->config.dhcpv4.state == NET_DHCPV4_BOUND) ? 1 : 0;
 }
 
 void NetworkInterface::end() {
