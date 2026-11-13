@@ -47,6 +47,15 @@ target_sources_ifdef(CONFIG_USB_DEVICE_STACK_NEXT app PRIVATE
 
 FILE(GLOB app_sources *.c)
 target_sources(app PRIVATE ${app_sources})
+
+# MCUboot trailer API (bootutil_public.h), used by mcuboot_confirm.c in the swap modes.
+if(CONFIG_MCUBOOT_IMG_MANAGER AND (CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET OR
+   CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_MOVE OR CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_SCRATCH))
+    if(NOT TARGET MCUBOOT_BOOTUTIL)
+        message(FATAL_ERROR "mcuboot_confirm.c needs the MCUboot bootutil library")
+    endif()
+    target_link_libraries(app PRIVATE MCUBOOT_BOOTUTIL)
+endif()
 target_compile_definitions(app PUBLIC _XOPEN_SOURCE=700)
 target_compile_definitions(app PUBLIC _GNU_SOURCE)
 
