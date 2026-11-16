@@ -50,3 +50,9 @@ manifest:
       path: modules/lib/cannectivity
       url: https://github.com/CANnectivity/cannectivity.git
       revision: main
+
+    # Arduino fork v2.5.1-arduino2: upstream 68bde436 + mcu-tools/mcuboot#2751
+    - name: mcuboot
+      remote: arduino
+      revision: e5a6d1c5be1ad81f716ea6aadda504d8ffeadf49 # v2.5.1-arduino2
+      path: bootloader/mcuboot
