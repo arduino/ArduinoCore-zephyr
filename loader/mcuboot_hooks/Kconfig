@@ -14,6 +14,29 @@ config ARDUINO_MCUBOOT_DFU_BOOT_MODE
 	  wait in USB DFU without a timeout; MCUboot keeps feeding the
 	  watchdog. Without a bootable image, reboot into the same mode.
 
+config ARDUINO_MCUBOOT_DOUBLE_TAP
+	bool "Double tap of the reset button into USB DFU"
+	depends on ARDUINO_MCUBOOT_DFU_BOOT_MODE
+	depends on $(dt_nodelabel_enabled,double_tap_ret)
+	help
+	  A second reset-button press within 500 ms sets the bootloader boot
+	  mode. The cookie lives in the double_tap_ret retention area of the
+	  board; it is armed right after the retained-RAM driver initializes
+	  (ARDUINO_MCUBOOT_DOUBLE_TAP_INIT_PRIORITY), before that a second tap
+	  goes unnoticed.
+
+config ARDUINO_MCUBOOT_DOUBLE_TAP_INIT_PRIORITY
+	int "PRE_KERNEL_1 priority arming the double tap"
+	depends on ARDUINO_MCUBOOT_DOUBLE_TAP
+	default 1
+	help
+	  Must be above CONFIG_RETAINED_MEM_INIT_PRIORITY. By default the
+	  retained-RAM driver initializes at priority 0 and the cookie is armed
+	  right after it, before clock bring-up, which takes hundreds of
+	  milliseconds on some SoCs. A board whose retained RAM is up only
+	  later, such as a backup SRAM initialized at priority 95, sets it to
+	  the next priority (96).
+
 config ARDUINO_MCUBOOT_DFU_FADE_LED
 	bool "Fade the mcuboot-fade-led0 LED while waiting in USB DFU"
 	depends on ARDUINO_MCUBOOT_DFU_BOOT_MODE
