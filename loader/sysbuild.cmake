@@ -64,7 +64,7 @@ if(SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS GREATER 0)
   set_config_int(${DEFAULT_IMAGE} CONFIG_WATCHDOG_KEEPALIVE_MS ${SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS})
 endif()
 
-# MCUboot hooks shared by the variants; built only when a variant's
-# mcuboot.conf sets CONFIG_BOOT_IMAGE_ACCESS_HOOKS.
+# MCUboot hooks shared by the variants (DFU boot mode, update policy);
+# each is built only when the board's MCUboot configuration turns it on.
 set(mcuboot_EXTRA_ZEPHYR_MODULES ${APP_DIR}/mcuboot_hooks
     CACHE INTERNAL "Arduino MCUboot hooks")
