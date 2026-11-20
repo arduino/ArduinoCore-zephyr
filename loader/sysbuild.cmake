@@ -5,20 +5,39 @@
 # mcuboot/, like the burner in burner/: prj.conf for every board, plus the
 # board's own boards/<board>.conf and .overlay. Sysbuild would only look for
 # them in loader/sysbuild/mcuboot, so point the MCUboot image to mcuboot/.
+# A variant with its own mcuboot.conf (and mcuboot.overlay) in its directory
+# configures MCUboot by itself, on top of the defaults of MCUboot: it does not
+# use mcuboot/prj.conf, whose serial recovery it replaces, and its snippets.
 if(SB_CONFIG_BOOTLOADER_MCUBOOT)
-  set(mcuboot_APPLICATION_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
-    CACHE INTERNAL "MCUboot configuration directory")
-  # the MCUboot snippets are in mcuboot/snippets
-  set(mcuboot_SNIPPET_ROOT ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
-    CACHE INTERNAL "MCUboot snippet root")
-  # serial recovery replies must not be truncated, see mcuboot/snippets: add
-  # the snippet to any given with -Dmcuboot_SNIPPET (sysbuild only passes cache
-  # variables to the images)
-  set(mcuboot_snippets $CACHE{mcuboot_SNIPPET})
-  if(NOT mcuboot-cdc-flow-control IN_LIST mcuboot_snippets)
-    list(APPEND mcuboot_snippets mcuboot-cdc-flow-control)
-    set(mcuboot_SNIPPET "${mcuboot_snippets}" CACHE STRING "MCUboot snippets" FORCE)
+  set(arduino_variant_dir ${CMAKE_CURRENT_LIST_DIR}/../variants/${NORMALIZED_BOARD_TARGET})
+  if(EXISTS ${arduino_variant_dir}/mcuboot.conf)
+    set(mcuboot_EXTRA_CONF_FILE ${arduino_variant_dir}/mcuboot.conf
+      CACHE INTERNAL "MCUboot configuration of this variant")
+    if(EXISTS ${arduino_variant_dir}/mcuboot.overlay)
+      set(mcuboot_EXTRA_DTC_OVERLAY_FILE ${arduino_variant_dir}/mcuboot.overlay
+        CACHE INTERNAL "MCUboot devicetree overlay of this variant")
+    endif()
+  else()
+    set(mcuboot_APPLICATION_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
+      CACHE INTERNAL "MCUboot configuration directory")
+    # the MCUboot snippets are in mcuboot/snippets
+    set(mcuboot_SNIPPET_ROOT ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
+      CACHE INTERNAL "MCUboot snippet root")
+    # serial recovery replies must not be truncated, see mcuboot/snippets: add
+    # the snippet to any given with -Dmcuboot_SNIPPET (sysbuild only passes cache
+    # variables to the images)
+    set(mcuboot_snippets $CACHE{mcuboot_SNIPPET})
+    if(NOT mcuboot-cdc-flow-control IN_LIST mcuboot_snippets)
+      list(APPEND mcuboot_snippets mcuboot-cdc-flow-control)
+      set(mcuboot_SNIPPET "${mcuboot_snippets}" CACHE STRING "MCUboot snippets" FORCE)
+    endif()
   endif()
+
+  # the MCUboot hooks (DFU boot mode, update policy, double tap) are an extra
+  # module of the MCUboot image, each one built only when the variant's
+  # mcuboot.conf turns it on
+  set(mcuboot_EXTRA_ZEPHYR_MODULES ${CMAKE_CURRENT_LIST_DIR}/mcuboot_hooks
+    CACHE INTERNAL "Arduino MCUboot hooks")
 
   # configured shields are for the loader only
   set(mcuboot_SHIELD "" CACHE STRING "MCUboot shields" FORCE)
