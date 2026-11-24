@@ -756,8 +756,6 @@ seeed_xiao_ble.upload_port.1.pid=0x0045
 seeed_xiao_ble.upload_port.2.vid=0x2886
 seeed_xiao_ble.upload_port.2.pid=0x0044
 
-# WIP: 1200bps-touch -> serial DFU flow; upload recipe and the tool
-# dependency for the package index are still to be discussed with Arduino.
 seeed_xiao_ble.upload.tool=adafruit-nrfutil
 seeed_xiao_ble.upload.tool.default=adafruit-nrfutil
 seeed_xiao_ble.upload.protocol=
@@ -765,7 +763,7 @@ seeed_xiao_ble.upload.transport=
 seeed_xiao_ble.upload.use_1200bps_touch=true
 seeed_xiao_ble.upload.wait_for_upload_port=true
 seeed_xiao_ble.upload.native_usb=true
-seeed_xiao_ble.upload.offset=0x0 # uploader programs at absolute addresses (sketch partition start)
+seeed_xiao_ble.upload.offset=0x0
 
 seeed_xiao_ble.bootloader.tool=adafruit-nrfutil
 seeed_xiao_ble.bootloader.tool.default=adafruit-nrfutil
