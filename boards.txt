@@ -769,6 +769,7 @@ seeed_xiao_ble.build.ota.magic=0x28868044
 seeed_xiao_ble.build.ota.sketch_offset={loader.maximum_size}
 seeed_xiao_ble.recipe.hooks.objcopy.postobjcopy.4.pattern="{tools.adafruit-nrfutil.cmd}" dfu genpkg --dev-type 0x0052 --application "{build.path}/{build.project_name}.{upload.extension}-bundle.bin" "{build.path}/{build.project_name}.zip"
 
+# Debugging needs an external SWD probe wired to the SWDIO/SWCLK pads on the bottom of the board
 seeed_xiao_ble.debug.tool=gdb
 seeed_xiao_ble.debug.server.openocd.scripts.0=interface/{programmer.protocol}.cfg
 seeed_xiao_ble.debug.server.openocd.scripts.1={programmer.transport_script}
