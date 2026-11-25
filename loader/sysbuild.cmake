@@ -49,12 +49,16 @@ if(SB_CONFIG_BOOTLOADER_MCUBOOT)
     ${ZEPHYR_BASE}/share/sysbuild/image_configurations/MAIN_image_default.cmake)
 endif()
 
-# MCUboot starts the watchdog with the variant's timeout, the loader feeds it
+# MCUboot starts the watchdog with the variant's timeout, the loader and the
+# burner feed it
 if(SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS GREATER 0)
   set_config_bool(mcuboot CONFIG_WATCHDOG y)
   set_config_bool(mcuboot CONFIG_BOOT_WATCHDOG_SETUP_AT_BOOT y)
   set_config_bool(mcuboot CONFIG_BOOT_WATCHDOG_INSTALL_TIMEOUT_AT_BOOT y)
   set_config_int(mcuboot CONFIG_BOOT_WATCHDOG_TIMEOUT_MS ${SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS})
+
+  set_config_bool(burner CONFIG_WATCHDOG y)
+  set_config_int(burner CONFIG_WATCHDOG_KEEPALIVE_MS ${SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS})
 
   set_config_bool(${DEFAULT_IMAGE} CONFIG_WATCHDOG y)
   set_config_int(${DEFAULT_IMAGE} CONFIG_WATCHDOG_KEEPALIVE_MS ${SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS})
