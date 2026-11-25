@@ -13,3 +13,12 @@ config BOOT_WATCHDOG_TIMEOUT_MS
 	  Must be set by the variant, in its sysbuild.conf: the maximum depends
 	  on the SoC watchdog (e.g. about 16384 ms on PIC32CK), so there is no
 	  generic default.
+
+config ARDUINO_MCUBOOT_USB_DFU
+	bool "MCUboot recovers over USB DFU instead of serial recovery"
+	depends on BOOTLOADER_MCUBOOT
+	help
+	  Build MCUboot with mcuboot/prj_usb_dfu.conf instead of mcuboot/prj.conf:
+	  a USB DFU device writing the secondary slot, entered through the
+	  retention boot mode (loader/mcuboot_hooks), instead of SMP serial
+	  recovery over CDC ACM.
