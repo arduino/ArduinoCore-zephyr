@@ -812,5 +812,8 @@ nanoxllink.upload.port.properties.serialNumber=
 nanoxllink.upload.port.properties.configuration=
 nanoxllink.tools.dfu-util.upload.pattern={tools.dfu-util.dual_dfu.pattern}
 
-# No burn-bootloader: MCUboot is updated over SWD only.
+nanoxllink.swd_flash.tool=jlink
+nanoxllink.bootloader.target=PIC32CK2051SG
+nanoxllink.iap_flash.image={runtime.platform.path}/firmwares/{build.variant}/{burner.basename}.dfu.bin
+nanoxllink.tools.dfu-util.iap_flash.cmd={tools.dfu-util.dual_dfu.iap_flash.pattern}
 

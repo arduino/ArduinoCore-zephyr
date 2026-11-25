@@ -364,6 +364,13 @@ tools.dfu-util.dual_dfu.sketch.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:
 tools.dfu-util.dual_dfu.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.sketch}" -a0
 tools.dfu-util.dual_dfu.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" {flash-loader-condition} {tools.dfu-util.dual_dfu.full.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" not {flash-loader-condition} {tools.dfu-util.dual_dfu.sketch.cmd}
 
+# "Burn Bootloader" with the burner app on the same boards: the burner image
+# (iap_flash.image, upload.artifacts.loader) is always uploaded in full at alt 0,
+# through MCUboot's DFU without a port, else through the loader's DFU.
+tools.dfu-util.dual_dfu.iap_flash.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.loader}" -a0 -w
+tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.loader}" -a0
+tools.dfu-util.dual_dfu.iap_flash.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.full.cmd}
+
 tools.dfu-util-port.path={runtime.tools.dfu-util.path}
 tools.dfu-util-port.cmd=dfu-util
 tools.dfu-util-port.upload.params.verbose=-d
@@ -458,6 +465,14 @@ tools.jlink.cmd.macosx=JLinkExe
 tools.jlink.upload.params.verbose=-v
 tools.jlink.upload.params.quiet=
 tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher.jlink"
+
+# "Burn Bootloader" over SWD with J-Link Commander: the
+# Commander script, which cannot take the image as an argument,
+# is a temporary file. On Windows this is done by a batch helper:
+# arduino-cli escapes the quotes inside a single 'cmd /c' argument
+# as \", which cmd.exe does not understand.
+tools.jlink.swd_flash.cmd=sh -c 'f=$(mktemp) || exit 1; printf "r\nh\nloadfile \042%s\042\nr\ng\nexit\n" "$1" > "$f"; "$2" -device "$3" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "{swd_flash.image}" "{tools.jlink.cmd}" "{bootloader.target}"
+tools.jlink.swd_flash.cmd.windows="{runtime.platform.path}/debugger/jlink_swd_flash.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{swd_flash.image}"
 
 
 #
