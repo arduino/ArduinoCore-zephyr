@@ -309,11 +309,19 @@ else
 fi
 extra/gen_provides.py "${LOADER_ELF}" -T > ${VARIANT_DIR}/tls-syms.S
 extra/gen_provides.py "${LOADER_ELF}" -L > ${VARIANT_DIR}/syms-dynamic.ld
+# Squashed boards get _sketch_start and _sketch_max_size from the block below:
+# define each symbol once, scripts reading syms-static.ld expect one match.
+sketch_provides=()
+if [ -z "$SQUASH_ARGS" ]; then
+	sketch_provides=(
+		"*sketch_base_addr=_sketch_start"
+		"*sketch_max_size=_sketch_max_size"
+	)
+fi
 extra/gen_provides.py "${LOADER_ELF}" -LF \
 	"+kheap_llext_heap" \
 	"+kheap__system_heap" \
-	"*sketch_base_addr=_sketch_start" \
-	"*sketch_max_size=_sketch_max_size" \
+	"${sketch_provides[@]}" \
 	"*loader_base_addr=_loader_start" \
 	"*loader_max_size=_loader_max_size" \
 	"malloc=__wrap_malloc" \
