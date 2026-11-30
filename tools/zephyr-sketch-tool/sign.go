@@ -91,6 +91,21 @@ func signingVersion(value string) (ImageVersion, error) {
 	return ImageVersion{uint8(fields[0]), uint8(fields[1]), uint16(fields[2]), uint32(fields[3])}, nil
 }
 
+// requireBlankHeader refuses an image whose first n bytes are not all zero, as
+// imgtool does: they are either not a reserved header area or the header of an
+// image that is already signed, which would be signed again as payload.
+func requireBlankHeader(image []byte, n uint32) error {
+	if uint64(len(image)) < uint64(n) {
+		return fmt.Errorf("image size (%d) is smaller than the reserved header size (%d)", len(image), n)
+	}
+	for _, b := range image[:n] {
+		if b != 0 {
+			return fmt.Errorf("reserved header area is not blank; refusing to sign a non-blank/already-signed image")
+		}
+	}
+	return nil
+}
+
 func signStandalone(input, output, pemFile, versionString string, headerSize, slotSize uint) error {
 	if headerSize < 32 || headerSize > 0xffff || slotSize == 0 {
 		return fmt.Errorf("--sign requires --header_size (32..65535) and a positive --slot_size")
@@ -108,6 +123,10 @@ func signStandalone(input, output, pemFile, versionString string, headerSize, sl
 	}
 	if len(image) <= int(headerSize) {
 		return fmt.Errorf("image must contain a reserved MCUboot header and a payload")
+	}
+	// the bytes after the MCUboot header are preserved, only its 32 bytes are written
+	if err := requireBlankHeader(image, 32); err != nil {
+		return err
 	}
 	key, err := readSigningKey(pemFile)
 	if err != nil {

@@ -40,6 +40,31 @@ signature TLVs. The payload and the remaining header padding are preserved;
 no sketch metadata or DFU padding is added. `--image_version` accepts both
 `major.minor.revision.build` and `major.minor.revision+build`.
 
+The first 32 bytes of the input, where the MCUboot header is written, must be
+zero: an image that is already signed is refused.
+
 `--sign` requires an explicit output, header size, slot size, and a PEM-encoded
 SEC1 ECDSA P-256 private key. Errors, including an image that exceeds the slot,
 return a nonzero exit status. It cannot be combined with `--squash` or `--ota`.
+
+### Squashing the loader and the sketch
+
+Use `--squash` to pack the loader and the sketch in a single signed MCUboot
+image, stored in one slot:
+
+```sh
+zephyr-sketch-tool --squash --loader_bin loader.bin --pem_file development-key.pem \
+  --image_version 1.0.0.0 --header_size 0x400 --slot_size 0x100000 \
+  --erase_size 0x2000 sketch.ino.bin
+```
+
+The loader binary must reserve a blank MCUboot header of `--header_size`
+bytes, as built by sysbuild. The signed image is written to the sketch name
+with a `.signed` modifier. `--slot_size` is the maximum size of the signed
+image, `--erase_size` the flash erase size.
+
+After the 32 bytes of the MCUboot header, the tool stores a layout record
+(sketch offset, erase size, number of erase blocks used by the sketch and its
+signature, and a flag telling if the sketch starts on an erase block boundary)
+that the loader reads at runtime; its format is described in
+`loader/sketch_layout.h`.
