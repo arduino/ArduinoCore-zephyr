@@ -75,12 +75,27 @@ SECTIONS {
         __exidx_end = .;
     } >FLASH
 
+    /* Sketches use the loader's TLS block via the absolute offsets in
+       tls-syms.S. ld computes TLS offsets as sym - segment start + 8 (TCB,
+       32-bit ARM), or 0 without a TLS segment: the tls-syms.S anchor at
+       VMA 8 makes them come out as tls-syms.S sets them. Any other TLS
+       input has no storage in the loader's block and is rejected below. */
+    .tbss 8 : {
+        __loader_tls_start = .;
+        KEEP(*(.tbss.__loader_tls))
+        __loader_tls_end = .;
+        *(.tdata .tdata.* .gnu.linkonce.td.*)
+        *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon)
+    }
+    ASSERT(SIZEOF(.tbss) > 0, "tls-syms.S has no TLS anchor: regenerate the variant's tls-syms.S with extra/gen_provides.py -T")
+    ASSERT(SIZEOF(.tbss) == __loader_tls_end - __loader_tls_start, "unsupported TLS in sketch: own __thread variables, or libc functions with TLS not exported by the loader (e.g. asctime, drand48)")
+
     _sidata = LOADADDR(.data);
 
     .data : {
         . = ALIGN(4);
         _sdata = .;
-        *(.data .data.* .tdata*)
+        *(.data .data.*)
         *(._k_*.static.*)
         *(._usbd_context.static.usbd_)
         *(.ramfunc)
@@ -91,7 +106,7 @@ SECTIONS {
     .bss : {
         . = ALIGN(4);
         _sbss = .;
-        *(.bss .bss.* .tbss* COMMON)
+        *(.bss .bss.* COMMON)
         *(.noinit .noinit.*)
         . = ALIGN(4);
         _ebss = .;

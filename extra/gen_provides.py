@@ -197,8 +197,10 @@ def main():
 
         for name, sym in all_syms.items():
             if sym['st_info']['type'] == 'STT_TLS':
-                # Collect TLS symbol information, ignore for PROVIDEs
-                tls_syms.add((name, sym['st_value'], sym['st_size']))
+                # Collect TLS symbol information, ignore for PROVIDEs.
+                # Skip _TLS_MODULE_BASE_: ld defines it in the sketch link too.
+                if name != "_TLS_MODULE_BASE_":
+                    tls_syms.add((name, sym['st_value'], sym['st_size']))
                 continue
 
             value = None
@@ -279,6 +281,21 @@ def main():
             # See zephyr/arch/arm/core/tls.c: arch_tls_stack_setup().
             tcb_size = (elf.elfclass // 8) * 2
             print(f"/* Offsets include {tcb_size} bytes for TCB data */")
+
+            # Anchor giving static sketch links a TLS segment, without which
+            # ld resolves TLS offsets to 0 (see build-static.ld). Its layout
+            # is 32-bit ARM only; it is inert where the loader has no TLS.
+            if tls_syms and not (elf['e_machine'] == 'EM_ARM' and elf.elfclass == 32):
+                sys.stderr.write(
+                    f"error: TLS offsets for static sketches are only supported on "
+                    f"32-bit ARM (got {elf['e_machine']}, ELFCLASS{elf.elfclass})\n")
+                sys.exit(1)
+            print(
+                f"\n.section .tbss.__loader_tls, \"awT\", {prefix}nobits\n"
+                f".balign 4\n"
+                f".space 4\n"
+                f".previous"
+            )
 
             # Sort by offset first, then size
             for name, offset, size in sorted(tls_syms, key=lambda x: (x[1], x[2])):
