@@ -95,8 +95,8 @@ jobs:
       - name: Fetch bootloader images
         timeout-minutes: 5 # early error on Github network issues
         env:
-          BOOTLOADERS_URL: https://downloads.arduino.cc/cores/zephyr/bootloaders-20261120.zip
-          BOOTLOADERS_SHA256: cfe08116d060e854783e2220eb1dd470775e6aeb2bb9bfe8a08d8ee0be0fbaa7
+          BOOTLOADERS_URL: https://downloads.arduino.cc/cores/zephyr/bootloaders-20261130.zip
+          BOOTLOADERS_SHA256: fac86cd383c24f34a1e8aee6b0fd21786cbaaf0a5161d6bade3ed2cc0641c364
           BOOTLOADERS_ZIP: ${{ runner.temp }}/bootloaders.zip
         run: |
           wget --https-only -nv -O "$BOOTLOADERS_ZIP" "$BOOTLOADERS_URL"
