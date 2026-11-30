@@ -80,6 +80,8 @@ EXPORT_LIBC_SYM(calloc);
 EXPORT_LIBC_SYM(free);
 EXPORT_LIBC_SYM(rand);
 EXPORT_LIBC_SYM(srand);
+EXPORT_LIBC_SYM(random);
+EXPORT_LIBC_SYM(srandom);
 EXPORT_LIBC_SYM(strtod);
 EXPORT_LIBC_SYM(strtol);
 EXPORT_LIBC_SYM(strtoul);
