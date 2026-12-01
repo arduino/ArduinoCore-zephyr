@@ -39,3 +39,4 @@ config ARDUINO_NATIVE_SKETCH_MAX_SIZE
 	default 0x400000
 
 rsource "ota/Kconfig"
+rsource "Kconfig.cacert"
