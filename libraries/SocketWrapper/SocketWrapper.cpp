@@ -190,6 +190,9 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		.tv_usec = 100000,
 	};
 
+	// sockopt value to use to set insecure mode if enabled
+	int tls_verify_sockopt = TLS_PEER_VERIFY_NONE;
+
 	while (resolve_attempts--) {
 		ret = getaddrinfo(host, String(port).c_str(), &hints, &res);
 
@@ -246,9 +249,17 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		goto exit;
 	}
 
+	if (tag_count == 0 && !_insecure) {
+		goto exit;
+	} else if (tag_count == 0 && setsockopt(*sock_fd, ZSOCK_SOL_TLS, ZSOCK_TLS_PEER_VERIFY,
+											&tls_verify_sockopt, sizeof(tls_verify_sockopt)) != 0) {
+		goto exit;
+	} else if (tag_count != 0 && setsockopt(*sock_fd, SOL_TLS, TLS_SEC_TAG_LIST, sec_tag_opt,
+											tag_count * sizeof(sec_tag_t))) {
+		goto exit;
+	}
+
 	if (setsockopt(*sock_fd, SOL_TLS, TLS_HOSTNAME, host, strlen(host)) ||
-		setsockopt(*sock_fd, SOL_TLS, TLS_SEC_TAG_LIST, sec_tag_opt,
-				   tag_count * sizeof(sec_tag_t)) ||
 		setsockopt(*sock_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout_opt, sizeof(timeout_opt))) {
 		goto exit;
 	}
