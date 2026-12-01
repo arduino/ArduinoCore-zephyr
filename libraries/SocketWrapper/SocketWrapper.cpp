@@ -33,16 +33,10 @@ static void socket_deleter(int *fd) {
 #if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 bool ZephyrSocketWrapper::loadCADataFromFS(const char *cert_path) {
 	struct fs_file_t file;
-	fs_file_t_init(&file);
-
-	if (fs_open(&file, cert_path, FS_O_READ) != 0) {
-		return false;
-	}
 
 	// Get file size
 	struct fs_dirent entry;
 	if (fs_stat(cert_path, &entry) != 0) {
-		fs_close(&file);
 		return false;
 	}
 
@@ -67,7 +61,11 @@ bool ZephyrSocketWrapper::loadCADataFromFS(const char *cert_path) {
 	// Allocate buffer for entire file (+1 for NULL terminator)
 	cadata = (char *)malloc(file_size + 1);
 	if (!cadata) {
-		fs_close(&file);
+		return false;
+	}
+
+	fs_file_t_init(&file);
+	if (fs_open(&file, cert_path, FS_O_READ) != 0) {
 		return false;
 	}
 
