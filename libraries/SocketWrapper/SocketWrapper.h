@@ -46,6 +46,13 @@ public:
 	bool listen(int backlog = 5);
 	int accept();
 
+	void setInsecure(bool insecure = true) {
+		_insecure = insecure;
+	}
+
 	String remoteIP();
 	friend class ZephyrClient;
+
+private:
+	bool _insecure = false;
 };
