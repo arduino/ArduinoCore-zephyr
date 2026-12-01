@@ -6,11 +6,13 @@
 
 #include "SocketWrapper.h"
 
-#if defined(CONFIG_FILE_SYSTEM)
+#if defined(CONFIG_FILE_SYSTEM) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 #include <zephyr/fs/fs.h>
 #endif
 
 #if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS)
+#include <cacert.h>
+
 #include <zephyr/net/tls_credentials.h>
 #define CA_BUILTIN_TAG 1
 #define CA_CUSTOM_TAG  2
@@ -28,7 +30,7 @@ static void socket_deleter(int *fd) {
 	delete fd;
 }
 
-#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && defined(CONFIG_FILE_SYSTEM)
+#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 bool ZephyrSocketWrapper::loadCADataFromFS(const char *cert_path) {
 	struct fs_file_t file;
 	fs_file_t_init(&file);
@@ -204,10 +206,21 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		goto exit;
 	}
 
-#if defined(CONFIG_FILE_SYSTEM)
+#if CONFIG_ARDUINO_CACERT_LOCATION_FS
 	// Load the builtin CA once, but include its tag in every connection.
-	if (cadata != nullptr || loadCADataFromFS()) {
+	if (cadata != nullptr || loadCADataFromFS(CONFIG_ARDUINO_CACERT_LOCATION_FS_FILENAME)) {
 		ret = tls_credential_add(CA_BUILTIN_TAG, TLS_CREDENTIAL_CA_CERTIFICATE, cadata, cadata_len);
+		if (ret != 0 && ret != -EEXIST) {
+			goto exit;
+		}
+		sec_tag_opt[tag_count++] = CA_BUILTIN_TAG;
+	}
+#endif
+
+#if CONFIG_ARDUINO_CACERT_LOCATION_LOADER
+	if (cacert_pem_len > 0) {
+		ret = tls_credential_add(CA_BUILTIN_TAG, TLS_CREDENTIAL_CA_CERTIFICATE, cacert_pem,
+								 cacert_pem_len);
 		if (ret != 0 && ret != -EEXIST) {
 			goto exit;
 		}
