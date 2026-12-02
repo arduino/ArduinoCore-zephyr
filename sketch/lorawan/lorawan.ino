@@ -16,7 +16,7 @@
 void setup() {
 	Serial.begin(115200);
 	delay(2000);
-	Serial.println("Build the loader without the rzi snippet: extra/build.sh rak4631");
+	Serial.println("Build the loader without the rui-api snippet: extra/build.sh rak4631");
 }
 
 void loop() {

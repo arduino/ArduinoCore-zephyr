@@ -5,3 +5,15 @@
 name: rui-api
 append:
   EXTRA_CONF_FILE: rui-api.conf
+boards:
+  rak4631/nrf52840:
+    append:
+      EXTRA_CONF_FILE: rak4631_nrf52840.conf
+      EXTRA_DTC_OVERLAY_FILE: rak4631_nrf52840.overlay
+  mps2/an386:
+    append:
+      EXTRA_CONF_FILE: mps2_an386.conf
+      EXTRA_DTC_OVERLAY_FILE: mps2_an386.overlay
+  nrf52840dk/nrf52840:
+    append:
+      EXTRA_CONF_FILE: nrf52840dk_nrf52840.conf

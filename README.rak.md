@@ -138,19 +138,21 @@ mkdir -p venv/bin && touch venv/bin/activate  # create an empty venv placeholder
 
 ### Loader snippets
 
-List Zephyr snippets after `-S` to apply them to the loader: `debug`
-and `opt-rzi` come from `snippets/`, `rzi` from the RZI module. On sysbuild boards
-such as rak4631 they reach the loader image only, not MCUboot.
+List Zephyr snippets after `-S` to apply them to the loader: `debug`,
+`rui-api` and `opt` come from `snippets/`. `rui-api` also brings in the RZI
+stack. `opt` shrinks the loader (SLID exports, no logging), so list `debug`
+after it. On sysbuild boards such as rak4631 they reach the loader image only,
+not MCUboot.
 
 ```shell
 west patch clean
 west patch -sm rzi clean
 west patch -sm rzi -l zephyr/patches_arduino.yml apply
 west patch apply
-./extra/build.sh rak4631 -S debug      # shell, assertions, runtime stats
-./extra/build.sh rak4631 -S debug rzi  # RZI (USP) LoRaWAN stack as well
-./extra/build.sh rak4631 -S rzi opt-rzi # smaller loader
-./extra/build.sh rak4631 -S zephyr-ble # Zephyr BLE host instead of ArduinoBLE
+./extra/build.sh rak4631 -S debug         # shell, assertions, runtime stats
+./extra/build.sh rak4631 -S rui-api debug # RUI API and RZI (USP) LoRaWAN stack as well
+./extra/build.sh rak4631 -S rui-api opt   # smaller loader
+./extra/build.sh rak4631 -S zephyr-ble    # Zephyr BLE host instead of ArduinoBLE
 ```
 
 ## 4. Memory Footprint Reports
@@ -201,7 +203,7 @@ cd ~/rak-arduino-zephyr/ArduinoCore-zephyr
 ```
 
 `llext-slid` changes the sketch only when the loader was built with
-the `opt-rzi` snippet, which exports the loader's symbols by SLID
+the `opt` snippet, which exports the loader's symbols by SLID
 (`CONFIG_LLEXT_EXPORT_BUILTINS_BY_SLID`). Point arduino-cli to both
 tools in `platform.local.txt`:
 
@@ -336,17 +338,18 @@ devicetree macros of that build. Changed files not compiled in that build
 override with `-b`). It needs the setup of section 5: a built loader
 (`./extra/build.sh <target>`), the in-repo host tools (`tools/*/go build`)
 and the `rak:zephyr` core registered with arduino-cli. In
-`west rak-checkall` it runs after the loader build without snippets, then
-again for `rak4631` after a rebuild with `-S rzi opt-rzi`. That rebuild
-needs the patches from "Loader snippets" in section 3 to be applied first.
+`west rak-checkall` it runs after the loader build with `-S rui-api`, again
+after a rebuild without snippets, and for `rak4631` once more after a rebuild
+with `-S rui-api opt`. The `rui-api` builds need the patches from "Loader
+snippets" in section 3 to be applied first.
 
 `west rak-unit-check` runs `west twister -T test/unit` against the loader
 last built for the board (default `mps2_an386`, override with `-b`), which
 needs the cpputest snippet (`./extra/build.sh <target> -S cpputest`). Twister
 runs the tests in QEMU on `mps2_an386` and only builds them on hardware
 boards. `west rak-checkall` always runs them on `mps2_an386`, whatever `-b`
-says: once with `-S cpputest` and once with `-S rzi opt-rzi cpputest`. On
-`mps2_an386` the rzi snippet puts the SX1262 on emulated SPI and GPIO, so RZI
+says: once with `-S cpputest` and once with `-S rui-api opt cpputest`. On
+`mps2_an386` the rui-api snippet puts the SX1262 on emulated SPI and GPIO, so RZI
 builds and boots but has no radio.
 
 Every command prints a summary line
@@ -368,17 +371,18 @@ The checks run automatically on GitHub for every pull request targeting
   target board in its own workflow: it needs the Zephyr
   toolchain container and takes far longer than the checks. It installs
   arduino-cli and the pinned `arduino:zephyr_main` core and builds the
-  `llext-slid` tool first, then builds the loader, runs `west rak-lint`
-  against the loader build's real headers and compiles the sketches in
-  `sketch/` against that loader with `west rak-sketch-check`. It then
-  applies the RZI patches and then the core's own patches
-  (`zephyr/patches.yml`), rebuilds the `rak4631` loader with the rzi and
-  opt-rzi snippets (`-S rzi opt-rzi`) and compiles the sketches again.
+  `llext-slid` tool first, then applies the RZI patches and then the
+  core's own patches (`zephyr/patches.yml`). It builds the loader with
+  `-S rui-api`, runs `west rak-lint` against the loader build's real
+  headers and compiles the sketches in `sketch/` against that loader with
+  `west rak-sketch-check`. It then rebuilds the `rak4631` loader without
+  snippets and then with `-S rui-api opt`, and compiles the sketches again
+  after each rebuild.
   Finally it builds the Zephyr samples with `west rak-sample-check`.
 - `rak-unit-tests` (PR + push to `rak-main`) applies the same patches,
   builds the `mps2_an386` loader with `-S cpputest` and runs the unit
   tests in QEMU with `west rak-unit-check`, then repeats them with
-  `-S rzi opt-rzi cpputest`.
+  `-S rui-api opt cpputest`.
 
 `rak-commit-check` requires every commit subject to match
 `<scope>: <description>` (e.g. `variants: rak4631: add board defs`) and every
