@@ -22,6 +22,9 @@
 #include <zephyr/dfu/flash_img.h>
 #include <zephyr/logging/log.h>
 #include "../cores/arduino/zephyr_sketch_header.h"
+#if defined(CONFIG_USB_DFU_WINUSB_MSOS2)
+#include "../cores/arduino/usb_dfu_msosv2.h"
+#endif
 LOG_MODULE_REGISTER(dfu_flash_updates);
 
 #include "dfu_flash_updates.h"
@@ -596,6 +599,14 @@ static void dfu_update(void) {
 	}
 
 	usbd_device_set_code_triple(&dfu_usbd, USBD_SPEED_FS, 0, 0, 0);
+
+#if defined(CONFIG_USB_DFU_WINUSB_MSOS2)
+	err = arduino_dfu_msos_register(&dfu_usbd, false);
+	if (err != 0) {
+		LOG_ERR("Failed to register DFU Microsoft OS descriptors (%d)", err);
+		return;
+	}
+#endif
 
 	err = usbd_init(&dfu_usbd);
 	if (err) {
