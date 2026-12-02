@@ -16,6 +16,9 @@
 #ifdef CONFIG_RETENTION_BOOT_MODE
 #include <zephyr/retention/bootmode.h>
 #endif
+#if CONFIG_WATCHDOG_KEEPALIVE_MS > 0
+#include <zephyr/drivers/watchdog.h>
+#endif
 #ifdef CONFIG_BURNER_USB_TOUCH
 #include <zephyr/drivers/uart.h>
 #include <zephyr/sys/iterable_sections.h>
@@ -44,6 +47,42 @@ static int internal_flash_clean_regs(void) {
 }
 
 SYS_INIT(internal_flash_clean_regs, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+#endif
+
+#if CONFIG_WATCHDOG_KEEPALIVE_MS > 0
+/*
+ * The bootloader started the watchdog, as for the loader: install a channel
+ * with the same timeout (not calling wdt_setup(), the timer already runs) and
+ * feed it, so that the burner is not reset before showing its result.
+ */
+static const struct device *const wdt = DEVICE_DT_GET(DT_ALIAS(watchdog0));
+static int wdt_channel = -1;
+
+static int watchdog_init(void) {
+	const struct wdt_timeout_cfg cfg = {
+		.window = {.min = 0, .max = CONFIG_WATCHDOG_KEEPALIVE_MS},
+		.flags = WDT_FLAG_RESET_SOC,
+	};
+
+	if (!device_is_ready(wdt)) {
+		return -ENODEV;
+	}
+	wdt_channel = wdt_install_timeout(wdt, &cfg);
+	return wdt_channel < 0 ? wdt_channel : 0;
+}
+
+static void watchdog_feed(void) {
+	if (wdt_channel >= 0) {
+		(void)wdt_feed(wdt, wdt_channel);
+	}
+}
+#else
+static inline int watchdog_init(void) {
+	return 0;
+}
+
+static inline void watchdog_feed(void) {
+}
 #endif
 
 static bool bootloader_matches(const struct flash_area *fa) {
@@ -82,16 +121,21 @@ static int update_bootloader(void) {
 	}
 
 	printk("Updating bootloader (%u bytes)...\n", (unsigned int)sizeof(bootloader));
+	/* feed before each phase; each blocking operation must fit within the watchdog timeout
+	as for MCUboot */
+	watchdog_feed();
 	rc = flash_area_erase(fa, 0, fa->fa_size);
 	if (rc) {
 		printk("Erase failed: %d\n", rc);
 		goto out;
 	}
+	watchdog_feed();
 	rc = flash_area_write(fa, 0, bootloader, sizeof(bootloader));
 	if (rc) {
 		printk("Write failed: %d\n", rc);
 		goto out;
 	}
+	watchdog_feed();
 	if (!bootloader_matches(fa)) {
 		printk("Verify failed\n");
 		rc = -EIO;
@@ -145,10 +189,16 @@ static void dwt_disable_watchpoints(void) {
 #endif
 
 int main(void) {
+	int rc = watchdog_init();
+
+	if (rc) {
+		printk("Watchdog initialization failed: %d; bootloader update aborted\n", rc);
+	} else {
 #ifdef CONFIG_CPU_CORTEX_M_HAS_DWT
-	dwt_disable_watchpoints();
+		dwt_disable_watchpoints();
 #endif
-	int rc = update_bootloader();
+		rc = update_bootloader();
+	}
 
 #ifdef CONFIG_RETENTION_BOOT_MODE
 	/* the bootloader enters bootloader mode at the next reset */
@@ -169,6 +219,7 @@ int main(void) {
 	while (true) {
 		gpio_pin_toggle_dt(&led);
 		for (int ms = 0; ms < period_ms; ms += 100) {
+			watchdog_feed();
 #ifdef CONFIG_BURNER_USB_TOUCH
 			check_1200_bps_touch();
 #endif

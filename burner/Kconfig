@@ -54,4 +54,12 @@ config CDC_ACM_SERIAL_PRODUCT_STRING
 
 endif
 
+# Under MCUboot with SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS, the timeout of the
+# watchdog started by MCUboot (see loader/sysbuild.cmake), which the burner
+# feeds; 0: none
+config WATCHDOG_KEEPALIVE_MS
+	int "Timeout of the watchdog started by the bootloader (0: none)"
+	depends on WATCHDOG
+	default 0
+
 source "Kconfig.zephyr"
