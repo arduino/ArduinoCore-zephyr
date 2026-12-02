@@ -5,7 +5,7 @@
  */
 
 /*
- * Needs the loader built with the rzi snippet (-S rzi).
+ * Needs the loader built with the rui-api snippet (-S rui-api).
  */
 
 #include <Arduino.h>
@@ -15,7 +15,7 @@
 void setup() {
 	Serial.begin(115200);
 	delay(2000);
-	Serial.println("Build the loader with the rzi snippet: extra/build.sh <board> -S rzi");
+	Serial.println("Build the loader with rui-api: extra/build.sh <board> -S rui-api");
 }
 
 void loop() {

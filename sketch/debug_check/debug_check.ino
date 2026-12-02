@@ -6,7 +6,7 @@
 
 /*
  * Checks the debug output of the loader. Build the loader with the debug
- * snippet listed last (e.g. ./extra/build.sh rak4631 -S rzi opt-rzi debug),
+ * snippet listed last (e.g. ./extra/build.sh rak4631 -S rui-api opt debug),
  * compile this sketch with the Debug option, and open the log port before
  * the shell port. Then send a command on this sketch's Serial port:
  *

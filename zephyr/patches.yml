@@ -16,7 +16,7 @@ patches:
     apply-command: git apply
     comments: |
       Let the llext-edk target run with CONFIG_LLEXT_EXPORT_BUILTINS_BY_SLID
-      (snippets/opt-rzi). The EDK only provides headers and flags, which ignore
+      (snippets/opt). The EDK only provides headers and flags, which ignore
       SLID under LL_EXTENSION_BUILD; sketch links inject the SLIDs with
       tools/llext-slid (platform.txt).
   - path: zephyr/0002-twister-match-serial-port-by-device-path.patch

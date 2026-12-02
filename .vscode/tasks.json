@@ -52,13 +52,12 @@
             "command": "extra/build.sh",
             "args": [
                 "${BOARD_ARD}",
-                "-S", "zephyr-ble", "rui-api", "rzi", "opt-rzi", "debug"
-                // "-S", "zephyr-ble", "rui-api", "rzi", "opt-rzi"
-                // "-S", "rui-api", "rzi", "opt-rzi", "cpputest"
-                // "-S", "rzi", "opt-rzi", "cpputest"
-                // "-S", "rzi", "opt-rzi"
-                // "-S", "rzi", "debug"
-                // "-S", "rzi"
+                "-S", "zephyr-ble", "rui-api", "opt", "debug"
+                // "-S", "zephyr-ble", "rui-api", "opt"
+                // "-S", "rui-api", "opt", "cpputest"
+                // "-S", "rui-api", "opt"
+                // "-S", "rui-api", "debug"
+                // "-S", "rui-api"
             ],
             "group": "build",
             "problemMatcher": ["$gcc"]

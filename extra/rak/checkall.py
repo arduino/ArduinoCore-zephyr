@@ -13,12 +13,11 @@ Usage:
 
 The cppcheck lint and the sketch compilation run after the loader build
 with the rui-api snippet, against that build's artifacts; the sketches
-are then compiled again against a loader built without snippets. On
-boards the rzi snippet supports, the loader is then rebuilt with the
-rui-api, rzi and opt-rzi snippets and the sketches are compiled again.
-The unit tests run in QEMU on a mps2_an386 loader built with the
-cpputest snippet, then with rui-api added, then with rui-api, rzi and
-opt-rzi added. The sample build is
+are then compiled again against a loader built without snippets. On the
+boards in OPT_BOARDS, the loader is then rebuilt with the rui-api and opt
+snippets and the sketches are compiled again. The unit tests run in QEMU
+on a mps2_an386 loader built with the cpputest snippet, then with rui-api
+and opt added. The sample build is
 independent of the loader but just as heavy, so it runs last; --quick
 skips all of these steps.
 
@@ -39,8 +38,8 @@ import rak_utils as utils
 # Board built by the heavy steps unless -b says otherwise
 DEFAULT_BOARD = "rak4631"
 
-# Boards whose sketches are compiled again with the rzi snippet
-RZI_BOARDS = {"rak4631"}
+# Boards whose sketches are compiled again with the opt snippet
+OPT_BOARDS = {"rak4631"}
 
 # QEMU board the unit tests run on, whatever -b says
 UNIT_BOARD = "mps2_an386"
@@ -92,29 +91,23 @@ def _build_checks(board):
         (f"loader build ({board})", plain),
         (f"sketch compilation ({board})", sketches),
     ]
-    if board in RZI_BOARDS:
-        label = f"{board}, rui-api, rzi, opt-rzi"
+    if board in OPT_BOARDS:
+        label = f"{board}, rui-api, opt"
         checks += [
-            (f"loader build ({label})", build + ["rzi", "opt-rzi"]),
+            (f"loader build ({label})", build + ["opt"]),
             (f"sketch compilation ({label})", sketches),
         ]
     unit_build = ["./extra/build.sh", UNIT_BOARD, "-S"]
     units = ["west", "rak-unit-check", "-b", UNIT_BOARD]
-    rui_label = f"{UNIT_BOARD}, rui-api"
-    rzi_label = f"{UNIT_BOARD}, rui-api, rzi, opt-rzi"
+    rui_label = f"{UNIT_BOARD}, rui-api, opt"
     checks += [
         (f"loader build ({UNIT_BOARD}, cpputest)", unit_build + ["cpputest"]),
         (f"unit tests ({UNIT_BOARD})", units),
         (
             f"loader build ({rui_label}, cpputest)",
-            unit_build + ["rui-api", "cpputest"],
+            unit_build + ["rui-api", "opt", "cpputest"],
         ),
         (f"unit tests ({rui_label})", units),
-        (
-            f"loader build ({rzi_label}, cpputest)",
-            unit_build + ["rui-api", "rzi", "opt-rzi", "cpputest"],
-        ),
-        (f"unit tests ({rzi_label})", units),
         (f"sample build ({target})", ["west", "rak-sample-check", "-b", target]),
     ]
     return checks

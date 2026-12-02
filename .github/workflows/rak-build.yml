@@ -104,6 +104,13 @@ jobs:
           echo 'runtime.tools.llext-slid.path={runtime.platform.path}/tools/llext-slid' \
             >> platform.local.txt
 
+      - name: Apply the RZI and core patches
+        # rui-api brings in RZI. The core's own patches go after the RZI ones.
+        working-directory: ${{ env.MODULE_PATH }}
+        run: |
+          west patch -sm rzi -l zephyr/patches_arduino.yml apply
+          west patch apply
+
       - name: Build loader with rui-api
         working-directory: ${{ env.MODULE_PATH }}
         run: |
@@ -142,17 +149,12 @@ jobs:
           ./extra/build.sh rak4631
           west rak-sketch-check -b rak4631 --baseboard rak19007
 
-      - name: Build the loader with rzi + opt-rzi snippets and compile sketches
-        # Rebuilds the rak4631 loader with the rzi and opt-rzi snippets, so
-        # the RZI sketches compile their real code against the SLID exports.
-        # The core's own patches go after the RZI ones. Runs after the plain
-        # loader and sketch steps because the patches and the rebuild change
-        # what they build and check.
+      - name: Build the loader with rui-api + opt snippets and compile sketches
+        # Rebuilds the rak4631 loader with the opt snippet added, so the
+        # sketches compile against the SLID exports.
         working-directory: ${{ env.MODULE_PATH }}
         run: |
-          west patch -sm rzi -l zephyr/patches_arduino.yml apply
-          west patch apply
-          ./extra/build.sh rak4631 -S rui-api rzi opt-rzi
+          ./extra/build.sh rak4631 -S rui-api opt
           west rak-sketch-check -b rak4631 --baseboard rak19007
 
       - name: Build samples

@@ -13,7 +13,7 @@ Usage:
 Each directory under sketch/ (at any depth, e.g. sketch/rzi/<name>)
 that holds a <name>.ino file is compiled with 'arduino-cli compile
 -b rak:zephyr:<board>' against the loader last built for that board,
-with or without the rzi snippet. The base
+with or without the rui-api snippet. The base
 board is passed as the 'baseboard' board option (menu.baseboard in
 boards.txt), which selects the WISBLOCK_BASE_* macro the sketches use.
 """
