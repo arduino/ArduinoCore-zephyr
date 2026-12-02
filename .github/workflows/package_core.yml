@@ -913,6 +913,7 @@ jobs:
       - build-env
       - verify-core
       - prepare-json
+      - publish-core
     permissions:
       id-token: write   # required to obtain the OIDC token
     steps:
