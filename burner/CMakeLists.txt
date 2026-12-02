@@ -3,7 +3,11 @@
 cmake_minimum_required(VERSION 3.20.0)
 
 # get value of NORMALIZED_BOARD_TARGET early
-find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE} COMPONENTS basic_settings yaml boards)
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE} COMPONENTS basic_settings yaml boards shields)
+
+# The shields' devicetree is needed, as the variant overlay refers to it, but
+# not their Kconfig fragments: they set up drivers the burner does not use.
+set(shield_conf_files)
 
 # Same devicetree as the loader, so the updater is linked where the loader lives
 set(DTC_OVERLAY_FILE ${CMAKE_CURRENT_LIST_DIR}/../variants/${NORMALIZED_BOARD_TARGET}/${NORMALIZED_BOARD_TARGET}.overlay)
