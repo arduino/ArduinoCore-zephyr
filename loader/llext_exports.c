@@ -410,12 +410,6 @@ EXPORT_SYMBOL(stdin);
 EXPORT_SYMBOL(stdout);
 EXPORT_SYMBOL(stderr);
 
-#if defined(CONFIG_RING_BUFFER)
-EXPORT_SYMBOL(ring_buf_get);
-EXPORT_SYMBOL(ring_buf_peek);
-EXPORT_SYMBOL(ring_buf_put);
-#endif
-
 EXPORT_SYMBOL(sys_clock_cycle_get_32);
 
 #ifdef CONFIG_ARM
