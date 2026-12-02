@@ -47,10 +47,15 @@ config WATCHDOG_KEEPALIVE_MS
 	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
 
 config USE_NETWORK_LED_TRACKER
-	bool "Enable LED blinking depending on network activity"
+	bool "Blink LEDs on network activity"
+	depends on NETWORKING && (NET_L2_ETHERNET || WIFI)
+	select NET_STATISTICS
+	select NET_STATISTICS_USER_API
 	help
-	  Polls the statistics of the ethernet and Wi-Fi interfaces and drives
-	  two status LEDs. It needs led_ethernet and led_wifi aliases and
-	  CONFIG_NET_STATISTICS in the board/variant configuration.
+	  Polls the statistics of the Ethernet and Wi-Fi interfaces and lights
+	  one LED per interface type while it sends or receives data. An
+	  interface type is tracked when the core is built with it and the
+	  board has its LED: the led-ethernet alias with NET_L2_ETHERNET, the
+	  led-wifi alias with WIFI. At least one of them is needed.
 
 rsource "ota/Kconfig"

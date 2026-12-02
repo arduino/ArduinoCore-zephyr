@@ -7,7 +7,6 @@
 #ifdef CONFIG_USE_NETWORK_LED_TRACKER
 
 #include <zephyr/kernel.h>
-#include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/net/net_if.h>
 #include <zephyr/net/net_mgmt.h>
@@ -15,81 +14,92 @@
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(network_leds);
 
-static const struct gpio_dt_spec eth_led = GPIO_DT_SPEC_GET(DT_ALIAS(led_ethernet), gpios);
-static const struct gpio_dt_spec wifi_led = GPIO_DT_SPEC_GET(DT_ALIAS(led_wifi), gpios);
+/* Track the interface types the core has and the board has an LED for */
+#if defined(CONFIG_NET_L2_ETHERNET) && DT_NODE_EXISTS(DT_ALIAS(led_ethernet))
+#define TRACK_ETHERNET 1
+#endif
+#if defined(CONFIG_WIFI) && DT_NODE_EXISTS(DT_ALIAS(led_wifi))
+#define TRACK_WIFI 1
+#endif
+#if !defined(TRACK_ETHERNET) && !defined(TRACK_WIFI)
+#error "USE_NETWORK_LED_TRACKER: no led-ethernet or led-wifi alias for the interfaces"
+#endif
+
+#define POLL_PERIOD K_MSEC(100)
 
 struct iface_activity_tracker {
+	const char *name;
+	struct net_if *(*get_iface)(void);
+	struct gpio_dt_spec led;
 	struct net_if *iface;
-	const struct gpio_dt_spec *led;
-	uint32_t last_tx;
-	uint32_t last_rx;
+	bool led_ready;
+	uint64_t last_tx;
+	uint64_t last_rx;
 };
 
-static struct iface_activity_tracker eth_tracker = {.led = &eth_led};
-static struct iface_activity_tracker wifi_tracker = {.led = &wifi_led};
+static struct iface_activity_tracker trackers[] = {
+#if defined(TRACK_ETHERNET)
+	{
+		.name = "Ethernet",
+		.get_iface = net_if_get_first_ethernet,
+		.led = GPIO_DT_SPEC_GET(DT_ALIAS(led_ethernet), gpios),
+	},
+#endif
+#if defined(TRACK_WIFI)
+	{
+		.name = "Wi-Fi",
+		.get_iface = net_if_get_wifi_sta,
+		.led = GPIO_DT_SPEC_GET(DT_ALIAS(led_wifi), gpios),
+	},
+#endif
+};
 
 static void poll_net_activity_handler(struct k_work *work);
 K_WORK_DELAYABLE_DEFINE(net_poll_work, poll_net_activity_handler);
 
-/* Helper function to check and update a single interface */
+/* Light the LED while the interface sent or received data in the last period */
 static void update_iface_led(struct iface_activity_tracker *trk) {
 	struct net_stats stats;
 	bool activity = false;
 
-	/* Use NET_REQUEST_STATS_GET_ALL instead of GET_IFACE */
 	if (trk->iface && net_mgmt(NET_REQUEST_STATS_GET_ALL, trk->iface, &stats, sizeof(stats)) == 0) {
-		if ((stats.bytes.sent > trk->last_tx) || (stats.bytes.received > trk->last_rx)) {
+		if (stats.bytes.sent != trk->last_tx || stats.bytes.received != trk->last_rx) {
 			activity = true;
 			trk->last_tx = stats.bytes.sent;
 			trk->last_rx = stats.bytes.received;
 		}
 	}
 
-	gpio_pin_set_dt(trk->led, activity ? 1 : 0);
+	if (trk->led_ready) {
+		gpio_pin_set_dt(&trk->led, activity ? 1 : 0);
+	}
 }
 
 static void poll_net_activity_handler(struct k_work *work) {
-	/* Update both LEDs based on their respective interface stats */
-	update_iface_led(&eth_tracker);
-	update_iface_led(&wifi_tracker);
+	ARG_UNUSED(work);
 
-	/* Reschedule to run again in 100ms */
-	k_work_reschedule(&net_poll_work, K_MSEC(100));
+	ARRAY_FOR_EACH_PTR (trackers, trk) {
+		update_iface_led(trk);
+	}
+
+	k_work_reschedule(&net_poll_work, POLL_PERIOD);
 }
 
 void start_network_led_monitor(void) {
-	/* Find interfaces by their Layer 2 type */
+	ARRAY_FOR_EACH_PTR (trackers, trk) {
+		trk->iface = trk->get_iface();
+		if (!trk->iface) {
+			LOG_WRN("%s interface not found", trk->name);
+		}
 
-	// eth_tracker.iface = net_if_get_first_by_type(&NET_L2_GET_NAME(ETHERNET));
-	// wifi_tracker.iface = net_if_get_first_by_type(&NET_L2_GET_NAME(WIFI));
-
-	eth_tracker.iface = net_if_get_first_ethernet();
-	wifi_tracker.iface = net_if_get_wifi_sta();
-
-	if (eth_tracker.iface) {
-		LOG_INF("led tracker: ethernet if found\n");
-	} else {
-		LOG_WRN("led tracked: ethernet if not found\n");
+		trk->led_ready = gpio_is_ready_dt(&trk->led) &&
+						 gpio_pin_configure_dt(&trk->led, GPIO_OUTPUT_INACTIVE) == 0;
+		if (!trk->led_ready) {
+			LOG_ERR("%s LED not available", trk->name);
+		}
 	}
 
-	if (wifi_tracker.iface) {
-		LOG_INF("led tracker: wifi if found\n");
-	} else {
-		LOG_WRN("led tracker: wifi if not found\n");
-	}
-
-	/* Initialize Ethernet LED */
-	if (device_is_ready(eth_led.port)) {
-		gpio_pin_configure_dt(&eth_led, GPIO_OUTPUT_INACTIVE);
-	}
-
-	/* Initialize Wi-Fi LED */
-	if (device_is_ready(wifi_led.port)) {
-		gpio_pin_configure_dt(&wifi_led, GPIO_OUTPUT_INACTIVE);
-	}
-
-	/* Kick off the infinite polling loop */
 	k_work_schedule(&net_poll_work, K_NO_WAIT);
 }
 
-#endif
+#endif /* CONFIG_USE_NETWORK_LED_TRACKER */
