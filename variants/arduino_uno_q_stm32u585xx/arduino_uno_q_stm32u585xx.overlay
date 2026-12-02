@@ -284,6 +284,11 @@
 &lpuart1 {
 	status = "okay";
 	zephyr,deferred-init;
+	/* Router link at 1 Mbit/s: a byte lasts 10 us. Without the FIFO the UART
+	 * holds a single byte, which is overwritten when the RX interrupt waits
+	 * behind SysTick on the way out of idle (measured 10-12 us).
+	 */
+	fifo-enable;
 };
 
 / {
