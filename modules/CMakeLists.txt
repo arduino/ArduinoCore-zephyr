@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 zephyr_include_directories(${ZEPHYR_RZI_MODULE_DIR}/include)
+zephyr_include_directories(rak_settings/include)
 
 add_subdirectory_ifdef(CONFIG_RAK_CPPUTEST rak_cpputest)
 add_subdirectory_ifdef(CONFIG_RAK_DOUBLE_TAP rak_double_tap)

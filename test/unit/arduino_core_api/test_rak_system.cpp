@@ -7,8 +7,10 @@
 #include <Arduino.h>
 
 #ifdef CONFIG_RAK_RUI_API
+#include <errno.h>
+
 #include <CppUTest/TestHarness.h>
-#include <rak/RAKStoredValue.h>
+#include <rak/settings.h>
 #include <rzi/version.h>
 #include <zephyr/toolchain.h>
 #include <zephyr/version.h>
@@ -50,27 +52,25 @@ TEST(RakSystem, defaults_then_set) {
 	CHECK_TRUE(api.system.cliVer.set("12345678901234567890123456789012"));
 	STRCMP_EQUAL("12345678901234567890123456789012", api.system.cliVersion.get().c_str());
 
+	CHECK_TRUE(api.system.cliVer.set("12"));
+	STRCMP_EQUAL("12", api.system.cliVersion.get().c_str());
+
 	CHECK_TRUE(api.system.hwModel.set("my model"));
 	STRCMP_EQUAL("my model", api.system.modelId.get().c_str());
 }
 
-TEST_GROUP(RakStoredValue){};
+TEST_GROUP(RakSettings){};
 
-TEST(RakStoredValue, limit_comes_from_max_len) {
-	rak::StoredString value("arduino", "test_limit", 4, "def");
-
-	STRCMP_EQUAL("def", value.get().c_str());
-	CHECK_FALSE(value.set("12345"));
-	CHECK_TRUE(value.set("1234"));
-	STRCMP_EQUAL("1234", value.get().c_str());
+TEST(RakSettings, read_only_values_reject_set) {
+	LONGS_EQUAL(-EINVAL, rak_setting_set(RAK_SETTING_API_VERSION, "1.2.3"));
 }
 
-TEST(RakStoredValue, shorter_value_replaces_longer) {
-	rak::StoredString value("arduino", "test_shorter", 4, "def");
+TEST(RakSettings, small_buffer_truncates) {
+	char buf[3];
 
-	CHECK_TRUE(value.set("1234"));
-	CHECK_TRUE(value.set("12"));
-	STRCMP_EQUAL("12", value.get().c_str());
+	LONGS_EQUAL(-ENOSPC, rak_setting_get(RAK_SETTING_API_VERSION, buf, sizeof(buf)));
+	LONGS_EQUAL(2, strlen(buf));
+	STRNCMP_EQUAL(KERNEL_VERSION_STRING, buf, 2);
 }
 
 #endif /* CONFIG_RAK_RUI_API */

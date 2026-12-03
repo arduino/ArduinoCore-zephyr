@@ -6,9 +6,7 @@
 
 #include <rzi/lorawan/lorawan.h>
 
-#include <rak/RAKSystemInfo.h>
-
-const char *rak_system_lorawan_version(void) {
+const char *rak_settings_lorawan_version(void) {
 	const char *version;
 
 	if (rzi_lorawan_get_protocol_version(&version) != 0) {

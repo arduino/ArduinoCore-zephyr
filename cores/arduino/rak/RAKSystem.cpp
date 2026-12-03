@@ -9,62 +9,87 @@
  * @brief Implementation of the RUI-compatible system API.
  */
 
-#include <zephyr/toolchain.h>
-#include <zephyr/version.h>
-
-#include <rak/RAKSettings.h>
+#include <rak/settings.h>
 #include <rak/RAKSystem.h>
-#include <rak/RAKSystemInfo.h>
-#include <rzi/version.h>
 
 ::arduino::String rak::RAKSystem::firmwareVersion::get() {
-	return firmware_version.get();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_FIRMWARE_VERSION, buf, sizeof(buf));
+	return buf;
 }
 
 bool rak::RAKSystem::firmwareVersion::set(::arduino::String version) {
-	return firmware_version.set(version);
+	return rak_setting_set(RAK_SETTING_FIRMWARE_VERSION, version.c_str()) == 0;
 }
 
 ::arduino::String rak::RAKSystem::cliVersion::get() {
-	return cli_version.get();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_CLI_VERSION, buf, sizeof(buf));
+	return buf;
 }
 
 bool rak::RAKSystem::cliVersion::set(::arduino::String version) {
-	return cli_version.set(version);
+	return rak_setting_set(RAK_SETTING_CLI_VERSION, version.c_str()) == 0;
 }
 
 const ::arduino::String rak::RAKSystem::apiVersion::get() {
-	return KERNEL_VERSION_STRING;
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_API_VERSION, buf, sizeof(buf));
+	return buf;
 }
 
 ::arduino::String rak::RAKSystem::modelId::get() {
-	return model_id.get();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_MODEL_ID, buf, sizeof(buf));
+	return buf;
 }
 
 bool rak::RAKSystem::modelId::set(::arduino::String model) {
-	return model_id.set(model);
+	return rak_setting_set(RAK_SETTING_MODEL_ID, model.c_str()) == 0;
 }
 
 const ::arduino::String rak::RAKSystem::chipId::get() {
-	return CONFIG_SOC;
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_CHIP_ID, buf, sizeof(buf));
+	return buf;
 }
 
 const ::arduino::String rak::RAKSystem::buildVersion::get() {
-	return rak_system_build_version();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_BUILD_VERSION, buf, sizeof(buf));
+	return buf;
 }
 
 const ::arduino::String rak::RAKSystem::buildTime::get() {
-	return rak_system_build_time();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_BUILD_TIME, buf, sizeof(buf));
+	return buf;
 }
 
 const ::arduino::String rak::RAKSystem::repoInfo::get() {
-	return STRINGIFY(BUILD_VERSION);
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_REPO_INFO, buf, sizeof(buf));
+	return buf;
 }
 
 const ::arduino::String rak::RAKSystem::rziVersion::get() {
-	return rzi_version_get_string();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_RZI_VERSION, buf, sizeof(buf));
+	return buf;
 }
 
 const ::arduino::String rak::RAKSystem::lorawanVersion::get() {
-	return rak_system_lorawan_version();
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	rak_setting_get(RAK_SETTING_LORAWAN_VERSION, buf, sizeof(buf));
+	return buf;
 }
