@@ -449,7 +449,15 @@ static int loader(const struct shell *sh) {
 SHELL_CMD_REGISTER(sketch, NULL, "Run sketch", loader);
 #endif
 
+#ifdef CONFIG_USE_NETWORK_LED_TRACKER
+void start_network_led_monitor(void);
+#endif
+
 int main(void) {
+#ifdef CONFIG_USE_NETWORK_LED_TRACKER
+	start_network_led_monitor();
+#endif
+
 	int rc = loader(NULL);
 
 #ifdef CONFIG_ARCH_POSIX
