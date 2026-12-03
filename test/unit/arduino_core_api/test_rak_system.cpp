@@ -23,6 +23,10 @@ TEST(RakSystem, fixed_values) {
 }
 
 TEST(RakSystem, version_strings) {
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	LONGS_EQUAL(0, rak_setting_get(RAK_SETTING_BUILD_VERSION, buf, sizeof(buf)));
+	STRCMP_EQUAL(buf, api.system.buildVersion.get().c_str());
 	STRCMP_EQUAL(STRINGIFY(BUILD_VERSION), api.system.repoInfo.get().c_str());
 	STRCMP_EQUAL(RZI_VERSION_STRING, api.system.rziVersion.get().c_str());
 	LONGS_EQUAL(sizeof("20261202-083215") - 1, api.system.buildTime.get().length());
