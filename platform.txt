@@ -106,13 +106,16 @@ build.zsk_args.startup-mode-immediate=-immediate
 # squashed loader+sketch images: build.sh sets build.zsk_args.squash to
 # {tools.patterns.zsk_squash_args}, build.squash.erase_size,
 # build.squash.header_size, build.squash.slot_size (the maximum size of the
-# signed image) and build.squash.image_version in boards.local.txt
+# signed image), build.squash.dfu_offset (the erased bytes before the image in
+# the .signed.dfu copy for MCUboot's USB DFU, 0 for none) and
+# build.squash.image_version in boards.local.txt
 build.zsk_args.squash=
 build.squash.erase_size=
 build.squash.header_size=
 build.squash.slot_size=
+build.squash.dfu_offset=0
 build.squash.image_version=
-tools.patterns.zsk_squash_args=-squash -loader_bin "{runtime.platform.path}/firmwares/{build.variant}/loader.bin" -pem_file "{build.signing_key}" -erase_size {build.squash.erase_size} -header_size {build.squash.header_size} -slot_size {build.squash.slot_size} -image_version {build.squash.image_version}
+tools.patterns.zsk_squash_args=-squash -loader_bin "{runtime.platform.path}/firmwares/{build.variant}/loader.bin" -pem_file "{build.signing_key}" -erase_size {build.squash.erase_size} -header_size {build.squash.header_size} -slot_size {build.squash.slot_size} -dfu_offset {build.squash.dfu_offset} -image_version {build.squash.image_version}
 
 # These can be overridden in platform.local.txt
 compiler.c.extra_flags=

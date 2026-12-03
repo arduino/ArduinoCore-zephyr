@@ -344,6 +344,15 @@ if [ $SQUASHED -eq 1 ]; then
 	squash_footer_size=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE')
 	SQUASH_MAX_SIZE=$(( squash_slot_size - ${squash_footer_size:-0} ))
 
+	# in swap-using-offset mode MCUboot expects the update one sector into the
+	# secondary slot, while its USB DFU writes from the start of the slot: the
+	# sketch build also writes a .signed.dfu copy of the image, after one erased
+	# sector (slot1 is on the same flash as slot0)
+	SQUASH_DFU_OFFSET=0
+	if grep -qs '^CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET=y' firmwares/${variant}/loader.config; then
+		SQUASH_DFU_OFFSET=$(( SQUASH_ERASE_SIZE ))
+	fi
+
 	# the sketch is placed right after the loader, and the signed image (loader,
 	# sketch and the TLVs appended by the signature, up to 512 bytes) must fit in
 	# SQUASH_MAX_SIZE; without an update footer, keep MCUboot's trailer erase
@@ -486,6 +495,7 @@ if [ ! -z "$board" ]; then
 		update_local_field "build.squash.erase_size" "$SQUASH_ERASE_SIZE"
 		update_local_field "build.squash.header_size" "$SQUASH_HEADER_SIZE"
 		update_local_field "build.squash.slot_size" "$SQUASH_MAX_SIZE"
+		update_local_field "build.squash.dfu_offset" "$SQUASH_DFU_OFFSET"
 		# MCUboot image version (major.minor.revision.build) of the squashed
 		# image, as Zephyr signs the loader alone: from loader/VERSION
 		squash_image_version=$(awk -F' *= *' '
@@ -499,6 +509,7 @@ if [ ! -z "$board" ]; then
 		update_local_field "build.squash.erase_size" ""
 		update_local_field "build.squash.header_size" ""
 		update_local_field "build.squash.slot_size" ""
+		update_local_field "build.squash.dfu_offset" ""
 		update_local_field "build.squash.image_version" ""
 	fi
 
