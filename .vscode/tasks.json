@@ -52,7 +52,8 @@
             "command": "extra/build.sh",
             "args": [
                 "${BOARD_ARD}",
-                "-S", "rui-api", "opt"
+                // "-S", "rui-api", "opt"
+                "-S", "rui-api", "opt", "debug"
                 // "-S", "zephyr-ble", "rui-api", "opt", "debug"
                 // "-S", "zephyr-ble", "rui-api", "opt"
                 // "-S", "rui-api", "opt", "cpputest"
@@ -169,7 +170,13 @@
         {
             "label": "Sketch: Run (QEMU)",
             "type": "shell",
-            "command": "qemu-system-arm -machine mps2-an386 -cpu cortex-m4 -nographic -kernel build/${VARIANT}/zephyr/zephyr.bin -device loader,file=${SKETCH}/build/rak.zephyr.${BOARD_ARD}/$(basename ${SKETCH}).ino.elf-zsk.bin,addr=0x20380000",
+            "command": "qemu-system-arm -machine mps2-an386 -cpu cortex-m4 -nographic -serial mon:stdio -serial null -serial tcp:127.0.0.1:4444,server=on,wait=off -kernel build/${VARIANT}/zephyr/zephyr.bin -device loader,file=${SKETCH}/build/rak.zephyr.${BOARD_ARD}/$(basename ${SKETCH}).ino.elf-zsk.bin,addr=0x20380000",
+            "problemMatcher": []
+        },
+        {
+            "label": "Sketch: Stop (QEMU)",
+            "type": "shell",
+            "command": "pkill -f 'qemu-system-arm -machine mps2-an386' || true",
             "problemMatcher": []
         },
         {
