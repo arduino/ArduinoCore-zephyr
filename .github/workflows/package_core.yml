@@ -659,6 +659,24 @@ jobs:
             echo "SIZE_DELTAS=unavailable" >> $GITHUB_ENV
           fi
 
+      # (by name: the run has many artifacts; the core packages may come
+      # from an earlier attempt of the run)
+      - name: List core package links
+        continue-on-error: true # the links are optional
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_HASH: ${{ needs.build-env.outputs.CORE_HASH }}
+          ARTIFACTS: ${{ needs.build-env.outputs.ARTIFACTS }}
+          ARTIFACTS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts
+        run: |
+          jq -r '.[]' <<< "$ARTIFACTS" | while read -r artifact; do
+            NAME=ArduinoCore-${artifact}-${CORE_HASH}.tar.zst
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=${NAME}" \
+                   --jq "[.artifacts[] | select(.expired | not)] | max_by(.created_at) // empty
+                         | {\"${artifact}\": {name, url: \"${ARTIFACTS_URL}/\\(.id)\"}}"
+          done | jq -s 'add // {}' > core_downloads.json
+          cat core_downloads.json
+
       # The full report is a single page, uploaded as a non-zipped artifact
       # that GitHub shows in the browser, and linked from the summary
       # (failures here only lose the page: the summary then links to the
@@ -667,7 +685,7 @@ jobs:
         continue-on-error: true
         run: |
           extra/ci_report_page.py report-${{ needs.build-env.outputs.CORE_HASH }}.html build_info.json --native-sim native_sim-data.json \
-            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable}
+            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable} --downloads core_downloads.json
 
       # (kept as long as the run logs, as the step summary that links to it)
       - name: Archive report page

@@ -13,6 +13,7 @@
 #
 # Usage: ci_report_page.py <out.html> [<build_info.json>] [--native-sim <report.json>]
 #                          [--sizes <dir>] [--deltas <dir>] [--size-deltas available|unavailable|none]
+#                          [--downloads <downloads.json>]
 #  - build_info.json: data of the core artifacts, see ci_collect_data.py;
 #    without it, the page of the native_sim tests only (see test_native_sim.yml)
 #  - --native-sim: data of the native_sim tests (missing file: native_sim not built)
@@ -20,6 +21,8 @@
 #  - --deltas: folder of the same reports with the size deltas to the base
 #    commit, see ci_calc_size_reports.py
 #  - --size-deltas: whether the deltas were computed (default: none)
+#  - --downloads: download links of the core packages, as
+#    {"<artifact>": {"name": "<file name>", "url": "<link>"}} (see package_core.yml)
 # The information on the CI run (repository, event, commit, branch or pull
 # request, date) is taken from the GitHub Actions environment, see run_info().
 
@@ -158,11 +161,12 @@ def run_info(env, now):
     return {k: v for k, v in info.items() if v}
 
 
-def build_payload(build_info, native_sim, sizes, size_deltas, info=None):
+def build_payload(build_info, native_sim, sizes, size_deltas, info=None, downloads=None):
     """
     Returns the data embedded in the page, see the module comment. With no
     build_info, the page of the native_sim tests only, with their run data.
     info: the information on the CI run, see run_info().
+    downloads: the download links of the core packages, see main().
     """
     if build_info is None:
         build_info = {"job_link_stem": native_sim["job_link_stem"], "ci_run_passed": native_sim["ci_run_passed"],
@@ -200,6 +204,7 @@ def build_payload(build_info, native_sim, sizes, size_deltas, info=None):
                        "ci_run_passed": bool(native_sim and native_sim["ci_run_passed"])},
         "sizes": sizes,
         "size_deltas": size_deltas,
+        "downloads": downloads or {},
     }
 
 
@@ -229,6 +234,7 @@ def main():
     parser.add_argument("--sizes")
     parser.add_argument("--deltas")
     parser.add_argument("--size-deltas", choices=["available", "unavailable", "none"], default="none")
+    parser.add_argument("--downloads")
     args = parser.parse_args()
 
     if not args.build_info and not args.native_sim:
@@ -242,7 +248,8 @@ def main():
         parser.error(f"cannot read {args.native_sim}")
     sizes = read_sizes(args.sizes, args.deltas) if args.sizes else []
     info = run_info(os.environ, datetime.now(timezone.utc))
-    write_page(build_payload(build_info, native_sim, sizes, args.size_deltas, info), args.out)
+    downloads = (read_report(args.downloads) or {}) if args.downloads else {}
+    write_page(build_payload(build_info, native_sim, sizes, args.size_deltas, info, downloads), args.out)
 
 
 if __name__ == "__main__":

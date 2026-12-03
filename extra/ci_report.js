@@ -501,8 +501,11 @@ function renderRecap(m, view) {
       const key = `recap:${a}`;
       const open = recapOpen(m, view, a);
       const at = tests.filter((t) => boards.includes(t.board));
+      // with the download link of the core package, if known
+      const dl = m.p.downloads?.[a];
       rows.push(`<tr class='art' data-toggle='${esc(key)}'><td colspan='5'><span class='arrow'>${open ? '▾' : '▸'}</span> ${esc(a)}`
-        + ` <span class='count'>(${boards.length} boards)</span> ${results(m, at)}</td></tr>`);
+        + ` <span class='count'>(${boards.length} boards)</span> ${results(m, at)}`
+        + `${dl ? ` <a class='dl' href='${esc(dl.url)}' title='download ${esc(dl.name)}'>⬇ core</a>` : ''}</td></tr>`);
       if (!open) continue;
     }
     for (const b of boards) rows.push(recapRow(m, view, b, tests.filter((t) => t.board === b)));
@@ -883,6 +886,7 @@ function start(p) {
       document.documentElement.dataset.theme = view.theme;
       try { localStorage.setItem('arduino-ci-report:theme', view.theme); } catch (err) { /* not saved */ }
     } else if (el.dataset.toggle !== undefined) {
+      if (e.target.closest('a')) return; // download links
       const key = el.dataset.toggle;
       if (view.collapsed.has(key)) view.collapsed.delete(key); else view.collapsed.add(key);
     } else if (el.dataset.sel) {

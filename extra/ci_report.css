@@ -136,6 +136,7 @@ tr.art td { background: var(--bg2); font-weight: 600; border-top: 2px solid var(
 tr.art[data-toggle] { cursor: pointer; }
 tr.art .arrow { display: inline-block; width: 1em; color: var(--muted); }
 tr.art .count { font-weight: normal; }
+tr.art .dl { font-weight: normal; margin-left: .5em; }
 tr.diff td { background: var(--mark); }
 td.c { text-align: center; }
 td.n { text-align: right; white-space: nowrap; }
