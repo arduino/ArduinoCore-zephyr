@@ -9,6 +9,7 @@
 #include <time.h>
 
 #ifdef CONFIG_RAK_RUI_API
+#include <rak/RAKUnifiedApi.h>
 #include <rak/zephyrRAKSerial.h>
 /* RAK additions to the core live in the 'rak' namespace. */
 using namespace rak;
