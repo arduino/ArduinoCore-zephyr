@@ -1,0 +1,39 @@
+#
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+config ARDUINO_IOTCLOUD
+	bool "Arduino IoT Cloud support"
+	depends on NETWORKING
+	depends on NET_TCP
+	depends on NET_SOCKETS
+	help
+	  Enable the Arduino IoT Cloud support and bring in zephyr packages required to run it
+
+config ARDUINO_IOTCLOUD_OTA
+	bool "Arduino IoT Cloud OTA support"
+	depends on ARDUINO_IOTCLOUD && OTA
+	default y
+
+choice ARDUINO_KVSTORE
+	prompt "Arduino KVStore library support"
+	default ARDUINO_KVSTORE_NONE
+
+config ARDUINO_KVSTORE_NONE
+	bool "Arduino KVStore library not supported"
+
+config ARDUINO_KVSTORE_ZEPHYR
+	bool "Arduino KVStore library support through zephyr settings api"
+	select SETTINGS
+	select NVS
+	select NVS_DATA_CRC
+	select NVS_INIT_BAD_MEMORY_REGION
+	select CRC_DRIVER
+	select CRC_DRIVER_HAS_CRC32_IEEE
+
+config ARDUINO_KVSTORE_NINA
+	bool "Arduino KVStore library support through nina fw"
+
+endchoice
