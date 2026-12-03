@@ -46,4 +46,86 @@ config WATCHDOG_KEEPALIVE_MS
 	  Set by sysbuild to SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS, the timeout
 	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
 
+choice LOADER_PADDING
+	prompt "Padding of the loader image"
+	default LOADER_PADDING_NONE
+	help
+	  The linker script can pad the end of the loader image with 0xFF, up to
+	  a multiple of a given size. When the sketch is squashed after the
+	  loader, a multiple of the flash erase size makes it start on an erase
+	  block boundary. Padding needs CONFIG_LINKER_LAST_SECTION_ID=n.
+	  The image is always extended to the next multiple: if its size already
+	  is a multiple, a full block of padding is added.
+
+config LOADER_PADDING_NONE
+	bool "No padding"
+
+config LOADER_PADDING_ERASE_BLOCK
+	bool "Pad to a multiple of the flash erase size"
+	help
+	  The erase size is the one of the flash node containing slot0_partition.
+
+config LOADER_PADDING_CUSTOM
+	bool "Pad to a multiple of a custom size"
+
+endchoice
+
+config LOADER_PADDING_CUSTOM_SIZE
+	int "Size the loader image is padded to a multiple of, in bytes"
+	depends on LOADER_PADDING_CUSTOM
+	range 4 1048576
+	default 4096
+	help
+	  The size of the loader image is rounded up to a multiple of this value.
+	  To have a squashed sketch starting on an erase block boundary, it must
+	  be a multiple of the flash erase size.
+
+config USE_LOADER_AND_BINARY_SQUASHED
+	bool "Loader and sketch share a single squashed flash image"
+	help
+	  Enable this when the loader and the sketch are packed together into
+	  a single signed MCUboot image, stored in slot0_partition. The sketch
+	  follows the loader, so its position and the flash geometry are only
+	  known at runtime: the loader reads them from the layout record that
+	  zephyr-sketch-tool stores after the MCUboot image header (see
+	  loader/sketch_layout.h), instead of using the user_sketch partition
+	  and the retained sketch_base_addr/sketch_max_size symbols.
+	  Enable this in the board/variant configuration (e.g. the variant's
+	  .conf file), not here.
+
+DT_CHOSEN_BOOT_MODE := zephyr,boot-mode
+
+config USE_DFU_FLASH_UPDATES
+	bool "Enable USB DFU flash updates (loader and sketch images)"
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_BOOT_MODE))
+	select RETAINED_MEM
+	select RETENTION
+	select RETENTION_BOOT_MODE
+	help
+	  Enables the USB DFU class used to flash updates to the loader image
+	  and to the sketch image.
+	  The board must define the "zephyr,boot-mode" chosen node.
+	  Enable this in the board/variant configuration (e.g. the variant's
+	  .conf file), not here.
+
+config USE_DFU_FADING_BLINK
+	bool "Enable fading LED blink while waiting for a DFU update"
+	depends on USE_DFU_FLASH_UPDATES
+	help
+	  Blinks a PWM-driven LED with a fade effect while the board is waiting
+	  for a DFU update to be applied. Requires a "fade_led" alias in the
+	  device tree.
+	  Enable this in the board/variant configuration (e.g. the variant's
+	  .conf file), not here.
+
+config USB_DEVICE_DFU_PID_OFFSET
+	hex "Offset added to USB_DEVICE_PID for the loader DFU USB device"
+	default 0x0100
+	depends on USE_DFU_FLASH_UPDATES
+	help
+	  The loader exposes a separate USB device (distinct PID) for DFU flash
+	  updates. This offset is added to the board's USB_DEVICE_PID to derive
+	  that device's PID, so boards can pick their own value if 0x0100 clashes
+	  with something else.
+
 rsource "ota/Kconfig"

@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <zephyr/llext/symbol.h>
 #include <zephyr/usb/usb_device.h>
+#include <zephyr/retention/bootmode.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -576,3 +577,6 @@ FORCE_EXPORT_SYM(regulator_disable);
 #endif
 
 EXPORT_SYMBOL(sketch_header_v1_verify);
+#if defined(CONFIG_RETENTION_BOOT_MODE)
+EXPORT_SYMBOL(bootmode_set);
+#endif

@@ -39,6 +39,14 @@ extern struct k_thread z_main_thread;
 
 #define SKETCH_RAM_BUFFER_LEN 131072
 
+#include "sketch_layout.h"
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+#include "dfu_flash_updates.h"
+#endif
+#ifdef CONFIG_RETENTION_BOOT_MODE
+#include <zephyr/retention/bootmode.h>
+#endif
+
 /* Need to replicate logic from zephyrSerial.h to avoid C++ here */
 #define ZARD_BOARD_HAS_SERIALUSB                                                                   \
 	DT_NODE_HAS_PROP(DT_PATH(zephyr_user), cdc_acm_serial) && CONFIG_USBD_CDC_ACM_CLASS
@@ -50,10 +58,22 @@ const struct device *const usb_dev =
 	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), cdc_acm_serial, 0));
 
 #include <zephyr/usb/usbd.h>
+#include <zephyr/sys/reboot.h>
 struct usbd_context *usbd_init_device(usbd_msg_cb_t msg_cb);
 static struct usbd_context *_usbd = NULL;
 
 int usbd_config_set(struct usbd_context *uds_ctx, uint8_t new_cfg);
+
+/* Enter a bootloader after the reset: the loader DFU, if the loader has it,
+ * else MCUboot's recovery, through the retention boot mode. */
+__attribute__((weak)) void _on_1200_bps(void) {
+#if defined(CONFIG_USE_DFU_FLASH_UPDATES)
+	(void)bootmode_set(LOADER_DFU_BOOT_MODE);
+#elif defined(CONFIG_BOOTLOADER_MCUBOOT) && defined(CONFIG_RETENTION_BOOT_MODE)
+	(void)bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
+#endif
+	sys_reboot(SYS_REBOOT_COLD);
+}
 
 int loader_usb_disable() {
 	if (_usbd == NULL) {
@@ -72,10 +92,27 @@ int loader_usb_disable() {
 	return err;
 }
 
+/* The 1200-bps touch arrives in a USB callback: reset from a work item instead. */
+static void bootloader_reset_work_handler(struct k_work *work) {
+	ARG_UNUSED(work);
+	_on_1200_bps();
+}
+
+static K_WORK_DELAYABLE_DEFINE(bootloader_reset_work, bootloader_reset_work_handler);
+
 static void loader_usb_msg_cb(struct usbd_context *const ctx, const struct usbd_msg *msg) {
 	if (usbd_can_detect_vbus(ctx)) {
 		if (msg->type == USBD_MSG_VBUS_READY) {
 			usbd_enable(ctx);
+		}
+	}
+
+	if (msg->type == USBD_MSG_CDC_ACM_LINE_CODING) {
+		uint32_t baudrate;
+
+		if (uart_line_ctrl_get(usb_dev, UART_LINE_CTRL_BAUD_RATE, &baudrate) == 0 &&
+			baudrate == 1200) {
+			k_work_schedule(&bootloader_reset_work, K_MSEC(100));
 		}
 	}
 }
@@ -124,6 +161,16 @@ void llext_entry(void *arg0, void *arg1, void *arg2) {
 #ifdef CONFIG_ARCH_POSIX
 __attribute__((retain)) const uintptr_t sketch_base_addr = CONFIG_ARDUINO_NATIVE_SKETCH_BASE;
 __attribute__((retain)) const uintptr_t sketch_max_size = CONFIG_ARDUINO_NATIVE_SKETCH_MAX_SIZE;
+#elif defined(CONFIG_USE_LOADER_AND_BINARY_SQUASHED)
+/* The sketch follows the loader in slot0: its position depends on the loader size, so the
+ * build script derives it from the layout of the slot (the erase size is 0 if the flash node
+ * does not have an erase-block-size property). */
+__attribute__((retain)) const uintptr_t squash_slot_addr =
+	DT_PARTITION_ADDR(DT_NODELABEL(slot0_partition));
+__attribute__((retain)) const uintptr_t squash_slot_size =
+	DT_REG_SIZE(DT_NODELABEL(slot0_partition));
+__attribute__((retain)) const uintptr_t squash_erase_size =
+	DT_PROP_OR(DT_GPARENT(DT_NODELABEL(slot0_partition)), erase_block_size, 0);
 #else
 __attribute__((retain)) const uintptr_t sketch_base_addr =
 	DT_PARTITION_ADDR(DT_NODELABEL(user_sketch));
@@ -176,7 +223,7 @@ static int loader(const struct shell *sh) {
 	int rc;
 
 	/* Test that attempting to open a disabled flash area fails */
-	rc = flash_area_open(PARTITION_ID(user_sketch), &fa);
+	rc = flash_area_open(sketch_layout.fa_id, &fa);
 	if (rc) {
 		printk("Failed to open flash area, rc %d\n", rc);
 		recoverable_error_led();
@@ -187,10 +234,10 @@ static int loader(const struct shell *sh) {
 	try_ota_update(fa);
 #endif
 
-	uintptr_t base_addr = DT_PARTITION_ADDR(DT_NODELABEL(user_sketch));
+	uintptr_t base_addr = sketch_layout.sketch_addr;
 
 	char header[SKETCH_HEADER_LEN];
-	rc = flash_area_read(fa, 0, header, sizeof(header));
+	rc = flash_area_read(fa, sketch_layout.sketch_offset, header, sizeof(header));
 	if (rc) {
 		printk("Failed to read header, rc %d\n", rc);
 		recoverable_error_led();
@@ -324,7 +371,11 @@ static int loader(const struct shell *sh) {
 
 	if (!sketch_valid) {
 		recoverable_error_led();
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+		wait_for_dfu_update();
+#else
 		return -EINVAL;
+#endif
 	}
 
 	size_t sketch_buf_len = sketch_hdr->len;
@@ -359,7 +410,7 @@ static int loader(const struct shell *sh) {
 		return -ENOMEM;
 	}
 
-	rc = flash_area_read(fa, 0, sketch_buf, sketch_buf_len);
+	rc = flash_area_read(fa, sketch_layout.sketch_offset, sketch_buf, sketch_buf_len);
 	if (rc) {
 		printk("Failed to read sketch area, rc %d\n", rc);
 		recoverable_error_led();
@@ -449,7 +500,72 @@ static int loader(const struct shell *sh) {
 SHELL_CMD_REGISTER(sketch, NULL, "Run sketch", loader);
 #endif
 
+#ifndef CONFIG_ARCH_POSIX
+struct sketch_flash_layout sketch_layout;
+
+void retrieve_flash_info(void) {
+	memset(&sketch_layout, 0, sizeof(sketch_layout));
+
+#ifdef CONFIG_USE_LOADER_AND_BINARY_SQUASHED
+	const struct flash_area *fa;
+	struct squashed_layout_info info;
+	int rc;
+
+	/* on failure the layout keeps a valid flash area but no sketch offset:
+	 * the sketch header will not be found at the start of the image */
+	sketch_layout.fa_id = PARTITION_ID(slot0_partition);
+
+	rc = flash_area_open(sketch_layout.fa_id, &fa);
+	if (rc) {
+		LOG_ERR("Failed to open flash area, rc %d", rc);
+		recoverable_error_led();
+		return;
+	}
+
+	rc = flash_area_read(fa, SQUASHED_LAYOUT_INFO_OFFSET, &info, sizeof(info));
+	const size_t slot_size = fa->fa_size;
+	flash_area_close(fa);
+	if (rc) {
+		LOG_ERR("Failed to read the sketch layout, rc %d", rc);
+		recoverable_error_led();
+		return;
+	}
+
+	if (info.sketch_offset < SQUASHED_LAYOUT_INFO_OFFSET + sizeof(info) ||
+		info.sketch_offset >= slot_size || info.erase_size == 0 || info.sketch_blocks == 0 ||
+		info.sketch_blocks > slot_size / info.erase_size ||
+		(info.align_flag != SQUASHED_ALIGN_NONE && info.align_flag != SQUASHED_ALIGN_ERASE_BLOCK)) {
+		LOG_ERR("No valid sketch layout in the image");
+		recoverable_error_led();
+		return;
+	}
+
+	sketch_layout.sketch_offset = info.sketch_offset;
+	sketch_layout.sketch_addr =
+		DT_PARTITION_ADDR(DT_NODELABEL(slot0_partition)) + info.sketch_offset;
+	sketch_layout.erase_size = info.erase_size;
+	sketch_layout.sketch_blocks = info.sketch_blocks;
+
+	LOG_INF("sketch at 0x%08X (offset 0x%08X), %u blocks of 0x%X", sketch_layout.sketch_addr,
+			info.sketch_offset, info.sketch_blocks, info.erase_size);
+#else
+	sketch_layout.fa_id = PARTITION_ID(user_sketch);
+	sketch_layout.sketch_addr = DT_PARTITION_ADDR(DT_NODELABEL(user_sketch));
+#endif
+}
+#endif /* !CONFIG_ARCH_POSIX */
+
 int main(void) {
+#ifndef CONFIG_ARCH_POSIX
+	retrieve_flash_info();
+#endif
+
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+	if (check_dfu_mode_requested()) {
+		wait_for_dfu_update();
+	}
+#endif
+
 	int rc = loader(NULL);
 
 #ifdef CONFIG_ARCH_POSIX
