@@ -79,6 +79,7 @@ public:
 	void flush();
 
 	void end() {
+		flush();
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
 		(void)device_deinit(uart);
 #endif
