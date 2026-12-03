@@ -6,11 +6,13 @@
 
 #include "SocketWrapper.h"
 
-#if defined(CONFIG_FILE_SYSTEM)
+#if defined(CONFIG_FILE_SYSTEM) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 #include <zephyr/fs/fs.h>
 #endif
 
 #if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS)
+#include <cacert.h>
+
 #include <zephyr/net/tls_credentials.h>
 #define CA_BUILTIN_TAG 1
 #define CA_CUSTOM_TAG  2
@@ -28,19 +30,13 @@ static void socket_deleter(int *fd) {
 	delete fd;
 }
 
-#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && defined(CONFIG_FILE_SYSTEM)
+#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 bool ZephyrSocketWrapper::loadCADataFromFS(const char *cert_path) {
 	struct fs_file_t file;
-	fs_file_t_init(&file);
-
-	if (fs_open(&file, cert_path, FS_O_READ) != 0) {
-		return false;
-	}
 
 	// Get file size
 	struct fs_dirent entry;
 	if (fs_stat(cert_path, &entry) != 0) {
-		fs_close(&file);
 		return false;
 	}
 
@@ -65,7 +61,11 @@ bool ZephyrSocketWrapper::loadCADataFromFS(const char *cert_path) {
 	// Allocate buffer for entire file (+1 for NULL terminator)
 	cadata = (char *)malloc(file_size + 1);
 	if (!cadata) {
-		fs_close(&file);
+		return false;
+	}
+
+	fs_file_t_init(&file);
+	if (fs_open(&file, cert_path, FS_O_READ) != 0) {
 		return false;
 	}
 
@@ -190,6 +190,9 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		.tv_usec = 100000,
 	};
 
+	// sockopt value to use to set insecure mode if enabled
+	int tls_verify_sockopt = TLS_PEER_VERIFY_NONE;
+
 	while (resolve_attempts--) {
 		ret = getaddrinfo(host, String(port).c_str(), &hints, &res);
 
@@ -204,10 +207,21 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		goto exit;
 	}
 
-#if defined(CONFIG_FILE_SYSTEM)
+#if CONFIG_ARDUINO_CACERT_LOCATION_FS
 	// Load the builtin CA once, but include its tag in every connection.
-	if (cadata != nullptr || loadCADataFromFS()) {
+	if (cadata != nullptr || loadCADataFromFS(CONFIG_ARDUINO_CACERT_LOCATION_FS_FILENAME)) {
 		ret = tls_credential_add(CA_BUILTIN_TAG, TLS_CREDENTIAL_CA_CERTIFICATE, cadata, cadata_len);
+		if (ret != 0 && ret != -EEXIST) {
+			goto exit;
+		}
+		sec_tag_opt[tag_count++] = CA_BUILTIN_TAG;
+	}
+#endif
+
+#if CONFIG_ARDUINO_CACERT_LOCATION_LOADER
+	if (cacert_pem_len > 0) {
+		ret = tls_credential_add(CA_BUILTIN_TAG, TLS_CREDENTIAL_CA_CERTIFICATE, cacert_pem,
+								 cacert_pem_len);
 		if (ret != 0 && ret != -EEXIST) {
 			goto exit;
 		}
@@ -235,9 +249,17 @@ bool ZephyrSocketWrapper::connectSSL(const char *host, uint16_t port, const char
 		goto exit;
 	}
 
+	if (tag_count == 0 && !_insecure) {
+		goto exit;
+	} else if (tag_count == 0 && setsockopt(*sock_fd, ZSOCK_SOL_TLS, ZSOCK_TLS_PEER_VERIFY,
+											&tls_verify_sockopt, sizeof(tls_verify_sockopt)) != 0) {
+		goto exit;
+	} else if (tag_count != 0 && setsockopt(*sock_fd, SOL_TLS, TLS_SEC_TAG_LIST, sec_tag_opt,
+											tag_count * sizeof(sec_tag_t))) {
+		goto exit;
+	}
+
 	if (setsockopt(*sock_fd, SOL_TLS, TLS_HOSTNAME, host, strlen(host)) ||
-		setsockopt(*sock_fd, SOL_TLS, TLS_SEC_TAG_LIST, sec_tag_opt,
-				   tag_count * sizeof(sec_tag_t)) ||
 		setsockopt(*sock_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout_opt, sizeof(timeout_opt))) {
 		goto exit;
 	}

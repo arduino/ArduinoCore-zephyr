@@ -1,0 +1,44 @@
+#
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+config ARDUINO_HAS_WLAN_PARTITION
+	def_bool $(dt_nodelabel_enabled,wlan_partition)
+
+choice ARDUINO_CACERT_LOCATION
+	prompt "Arduino CA certificate location"
+	default ARDUINO_CACERT_LOCATION_FS if ARDUINO_HAS_WLAN_PARTITION
+	default ARDUINO_CACERT_LOCATION_LOADER
+
+config ARDUINO_CACERT_LOCATION_NONE
+	bool "No CA certificates"
+	help
+	  No CA certificates are available, so clients can only connect
+	  without verifying the server's identity.
+
+config ARDUINO_CACERT_LOCATION_LOADER
+	bool "CA certificates built into the loader"
+	help
+	  The Arduino CA certificates are compiled into the loader image.
+
+config ARDUINO_CACERT_LOCATION_FS
+	bool "CA certificates stored in external QSPI flash"
+	depends on ARDUINO_HAS_WLAN_PARTITION
+	depends on FILE_SYSTEM
+	help
+	  The Arduino CA certificates are read from a file system on the
+	  "wlan" partition of the external QSPI flash (STM32H7-based boards).
+	  They are written during factory provisioning and can be rewritten
+	  with the example in libraries/Storage/examples/FlashFormat.
+
+endchoice
+
+config ARDUINO_CACERT_LOCATION_FS_FILENAME
+	string "CA bundle path"
+	depends on ARDUINO_CACERT_LOCATION_FS
+	default "/wlan:/cacert.pem"
+	help
+	  Path to the CA bundle, including the file system mount point,
+	  e.g. "/wlan:/cacert.pem".

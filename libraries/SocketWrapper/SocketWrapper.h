@@ -16,11 +16,11 @@ protected:
 	bool is_ssl = false;
 	int ssl_sock_temp_char = -1;
 
-#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && defined(CONFIG_FILE_SYSTEM)
+#if defined(CONFIG_NET_SOCKETS_SOCKOPT_TLS) && CONFIG_ARDUINO_CACERT_LOCATION_FS
 	inline static char *cadata = nullptr;
 	inline static size_t cadata_len = 0;
 
-	bool loadCADataFromFS(const char *cert_path = "/wlan:/cacert.pem");
+	bool loadCADataFromFS(const char *cert_path);
 #endif
 
 	virtual void setSocket(int sock);
@@ -46,6 +46,13 @@ public:
 	bool listen(int backlog = 5);
 	int accept();
 
+	void setInsecure(bool insecure = true) {
+		_insecure = insecure;
+	}
+
 	String remoteIP();
 	friend class ZephyrClient;
+
+private:
+	bool _insecure = false;
 };
