@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include <zephyr/shell/shell.h>
+#include <zephyr/sys/util.h>
 
 #include <rak/settings.h>
 
@@ -44,10 +45,11 @@ static int cmd_cliver(const struct shell *sh, size_t argc, char **argv) {
 	}
 
 	if (rak_setting_set(RAK_SETTING_CLI_VERSION, argv[1]) != 0) {
-		shell_error(sh, "Cannot set %s", argv[0]);
+		shell_error(sh, "Failed to set %s", argv[0]);
 		return -ENOEXEC;
 	}
 
+	shell_print(sh, "OK");
 	return 0;
 }
 
@@ -61,10 +63,11 @@ static int cmd_firmwarever(const struct shell *sh, size_t argc, char **argv) {
 	}
 
 	if (rak_setting_set(RAK_SETTING_FIRMWARE_VERSION, argv[1]) != 0) {
-		shell_error(sh, "Cannot set %s", argv[0]);
+		shell_error(sh, "Failed to set %s", argv[0]);
 		return -ENOEXEC;
 	}
 
+	shell_print(sh, "OK");
 	return 0;
 }
 
@@ -86,10 +89,37 @@ static int cmd_hwmodel(const struct shell *sh, size_t argc, char **argv) {
 	}
 
 	if (rak_setting_set(RAK_SETTING_MODEL_ID, argv[1]) != 0) {
-		shell_error(sh, "Cannot set %s", argv[0]);
+		shell_error(sh, "Failed to set %s", argv[0]);
 		return -ENOEXEC;
 	}
 
+	shell_print(sh, "OK");
+	return 0;
+}
+
+static int cmd_info(const struct shell *sh, size_t argc, char **argv) {
+	static const struct {
+		const char *name;
+		enum rak_setting id;
+	} values[] = {
+		{"firmwarever", RAK_SETTING_FIRMWARE_VERSION},
+		{"cliver", RAK_SETTING_CLI_VERSION},
+		{"apiver", RAK_SETTING_API_VERSION},
+		{"hwmodel", RAK_SETTING_MODEL_ID},
+		{"hwid", RAK_SETTING_CHIP_ID},
+		{"buildver", RAK_SETTING_BUILD_VERSION},
+		{"buildtime", RAK_SETTING_BUILD_TIME},
+		{"repoinfo", RAK_SETTING_REPO_INFO},
+		{"rziver", RAK_SETTING_RZI_VERSION},
+		{"lorawanver", RAK_SETTING_LORAWAN_VERSION},
+	};
+
+	char buf[RAK_SETTING_MAX_LEN + 1];
+
+	for (size_t i = 0; i < ARRAY_SIZE(values); i++) {
+		rak_setting_get(values[i].id, buf, sizeof(buf));
+		shell_print(sh, "%-11s %s", values[i].name, buf);
+	}
 	return 0;
 }
 
@@ -125,6 +155,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(
 	SHELL_CMD_ARG(firmwarever, NULL, "Get or set the firmware version", cmd_firmwarever, 1, 1),
 	SHELL_CMD(hwid, NULL, "Get the chip ID", cmd_hwid),
 	SHELL_CMD_ARG(hwmodel, NULL, "Get or set the model ID", cmd_hwmodel, 1, 1),
+	SHELL_CMD(info, NULL, "Get all values", cmd_info),
 	SHELL_CMD(lorawanver, NULL, "Get the LoRaWAN version", cmd_lorawanver),
 	SHELL_CMD(repoinfo, NULL, "Get the repo info", cmd_repoinfo),
 	SHELL_CMD(rziver, NULL, "Get the RZI version", cmd_rziver), SHELL_SUBCMD_SET_END);
