@@ -33,6 +33,7 @@
 		reg = <0x33334444 0x1000>;
 		#address-cells = <1>;
 		#size-cells = <0>;
+		cs-gpios = <&lora_gpio 3 GPIO_ACTIVE_LOW>;
 		status = "okay";
 
 		lora: lora@0 {
