@@ -406,7 +406,8 @@ function renderHeader(m) {
   // the package index of a pull request, to test its cores from the Board Manager
   const index = p.package_index ? `Board Manager URL: ${link(p.package_index, `<code>${esc(p.package_index)}</code>`)}` : '';
   // the workflow run is linked from its number, if known
-  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns, index].filter(Boolean);
+  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns, index,
+    p.ci_builds ? link(p.ci_builds, 'ci-builds ↗') : ''].filter(Boolean);
   return `<header><h1>${m.nativeOnly ? 'native_sim ' : ''}CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
     + `${notes.length ? `<div class='note'>${notes.join(' · ')}</div>` : ''}</header>`;
 }

@@ -690,10 +690,14 @@ jobs:
         continue-on-error: true
         env:
           PACKAGE_INDEX_URL: ${{ needs.package-index.outputs.PACKAGE_INDEX_URL }}
+          # the pushes uploaded to ci-builds (see ci-builds-upload)
+          CI_BUILDS_PAGE: ${{ (github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/')) && 'https://arduino.github.io/core-ci-builds/' || '' }}
         run: |
+          # the ci-builds page, filtered on this build
+          CI_BUILDS_LINK=${CI_BUILDS_PAGE:+${CI_BUILDS_PAGE}?q=$(jq -rn --arg v "$CORE_VER" '$v | @uri')}
           extra/ci_report_page.py report-${{ needs.build-env.outputs.CORE_HASH }}.html build_info.json --native-sim native_sim-data.json \
             --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable} --downloads core_downloads.json \
-            ${PACKAGE_INDEX_URL:+--package-index "$PACKAGE_INDEX_URL"}
+            ${PACKAGE_INDEX_URL:+--package-index "$PACKAGE_INDEX_URL"} ${CI_BUILDS_LINK:+--ci-builds "$CI_BUILDS_LINK"}
 
       # (kept as long as the run logs, as the step summary that links to it)
       - name: Archive report page
