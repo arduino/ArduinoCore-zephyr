@@ -464,6 +464,8 @@ jobs:
       CORE_BRANCH: ${{ needs.build-env.outputs.CORE_BRANCH }}
       PACKAGES: ${{ needs.select-packages.outputs.READY_PACKAGES }}
       CI_BUILDS_URL: ${{ needs.build-env.outputs.CI_BUILDS_URL }}
+    outputs:
+      PACKAGE_INDEX_URL: ${{ steps.package-index-url.outputs.PACKAGE_INDEX_URL }}
     steps:
 
       - uses: actions/checkout@v6
@@ -512,11 +514,13 @@ jobs:
           overwrite: true
 
       - name: Display final URL in the summary
+        id: package-index-url
         run: |
           ARTIFACT_ID=${{ steps.package-index-json.outputs.artifact-id }}
           PACKAGE_INDEX_URL="https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${ARTIFACT_ID}/zip"
           PACKAGE_INDEX_URL="${PACKAGE_INDEX_URL}#${{ env.PACKAGE_INDEX_FILE }}"
           echo "[${PACKAGE_INDEX_URL}](${PACKAGE_INDEX_URL})" >> $GITHUB_STEP_SUMMARY
+          echo "PACKAGE_INDEX_URL=${PACKAGE_INDEX_URL}" >> $GITHUB_OUTPUT
 
 
 
@@ -592,6 +596,7 @@ jobs:
     needs:
       - build-env
       - package-core
+      - package-index # (pull requests only)
       - test-core
       - test-native-sim
     if: ${{ !cancelled() }}
@@ -683,9 +688,12 @@ jobs:
       # run, and the metadata, comment and publishing are not blocked)
       - name: Generate report page
         continue-on-error: true
+        env:
+          PACKAGE_INDEX_URL: ${{ needs.package-index.outputs.PACKAGE_INDEX_URL }}
         run: |
           extra/ci_report_page.py report-${{ needs.build-env.outputs.CORE_HASH }}.html build_info.json --native-sim native_sim-data.json \
-            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable} --downloads core_downloads.json
+            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable} --downloads core_downloads.json \
+            ${PACKAGE_INDEX_URL:+--package-index "$PACKAGE_INDEX_URL"}
 
       # (kept as long as the run logs, as the step summary that links to it)
       - name: Archive report page

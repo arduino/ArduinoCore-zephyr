@@ -403,8 +403,10 @@ function renderHeader(m) {
   const p = m.p;
   const run = p.run.ci_run_passed ? `PASSED ${m.status(m.S.PASS).test_icon}` : `FAILED ${m.status(m.S.ERROR).test_icon}`;
   const ns = p.native_sim.present ? '' : `${m.status(m.S.FAILURE).test_icon} native_sim: not built`;
+  // the package index of a pull request, to test its cores from the Board Manager
+  const index = p.package_index ? `Board Manager URL: ${link(p.package_index, `<code>${esc(p.package_index)}</code>`)}` : '';
   // the workflow run is linked from its number, if known
-  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns].filter(Boolean);
+  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns, index].filter(Boolean);
   return `<header><h1>${m.nativeOnly ? 'native_sim ' : ''}CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
     + `${notes.length ? `<div class='note'>${notes.join(' · ')}</div>` : ''}</header>`;
 }
