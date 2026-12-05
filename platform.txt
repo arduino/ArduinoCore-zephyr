@@ -103,6 +103,10 @@ build.zsk_args.startup-mode-wait=
 build.zsk_args.startup-mode-app=-wait_for_app
 build.zsk_args.startup-mode-immediate=-immediate
 
+## Tool configuration defaults (can be overridden in boards.txt)
+build.zsk_args.squash=
+
+
 # These can be overridden in platform.local.txt
 compiler.c.extra_flags=
 compiler.c.elf.extra_flags=
@@ -168,8 +172,8 @@ recipe.objcopy.bin.pattern="{compiler.path}{compiler.elf2hex.cmd}" {compiler.elf
 recipe.objcopy.hex.pattern="{compiler.path}{compiler.elf2hex.cmd}" {compiler.elf2hex.hex.flags} {compiler.elf2hex.extra_flags} "{build.path}/{build.project_name}.elf" "{build.path}/{build.project_name}.hex"
 
 ## Mangle the file
-recipe.hooks.objcopy.postobjcopy.1.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} "{build.path}/{build.project_name}.elf"
-recipe.hooks.objcopy.postobjcopy.2.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} "{build.path}/{build.project_name}.bin"
+recipe.hooks.objcopy.postobjcopy.1.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} {build.zsk_args.squash} "{build.path}/{build.project_name}.elf"
+recipe.hooks.objcopy.postobjcopy.2.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} {build.zsk_args.squash} "{build.path}/{build.project_name}.bin"
 recipe.hooks.objcopy.postobjcopy.3.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" -ota -ota-loader "{runtime.platform.path}/firmwares/{build.variant}/{loader.basename}.bin" -ota-sketch "{build.path}/{build.project_name}.{upload.extension}" -ota-offset {build.ota.sketch_offset} -ota-magic {build.ota.magic} -output "{build.path}/{build.project_name}"
 
 ## Compute size
@@ -186,6 +190,7 @@ recipe.output.save_file={build.project_name}.{build.variant}.{upload.extension}
 # ---------------------------------
 pluggable_discovery.required.0=builtin:serial-discovery
 pluggable_discovery.required.1=builtin:mdns-discovery
+pluggable_discovery.required.2=builtin:dfu-discovery
 pluggable_monitor.required.serial=builtin:serial-monitor
 
 
@@ -333,6 +338,38 @@ tools.dfu-util.upload.pattern={tools.patterns.flash-loader-and-sketch}
 tools.dfu-util.bootloader.params.verbose=-d
 tools.dfu-util.bootloader.params.quiet=
 
+# Boards with a loader USB DFU (DFU DETACH or 1200-bps touch) and an MCUboot USB
+# DFU (double tap), e.g. Nano XL Link. The board lists its serial port, which
+# also carries the DFU run-time interface, as upload_port.0, MCUboot's DFU as
+# upload_port.1 and the loader's as upload_port.2, defaults upload.port.properties.pid to "none"
+# (serialNumber and configuration to empty), and sets upload.tool.serial=dfu-util,
+# upload.tool.dfu=dfu-util-port, tools.dfu-util.upload.pattern={tools.dfu-util.dual_dfu.pattern}.
+# - Serial port: a first dfu-util sends DFU DETACH to the running board (no
+#   touch needed); a second one waits (-w) for the loader DFU, matching DFU-mode
+#   devices only, so it starts as soon as the board is back. It gets the full
+#   image (alt 0, complete_image) when the running loader's version (USB
+#   configuration string) differs from {version}, else only the sketch (alt 1).
+# - No port (no -p): MCUboot's DFU, no wait, fails fast if it is not there.
+# - DFU port: alt 0, the full image, of that very device (dfu-util-port).
+tools.dfu-util.dual_dfu.detach.cmd="{path}/{cmd}" --device {upload_port.0.vid}:{upload_port.0.pid},{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -e
+tools.dfu-util.dual_dfu.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a0 -w
+tools.dfu-util.dual_dfu.sketch.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a1 -w
+tools.dfu-util.dual_dfu.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.sketch}" -a0
+tools.dfu-util.dual_dfu.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" {flash-loader-condition} {tools.dfu-util.dual_dfu.full.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" not {flash-loader-condition} {tools.dfu-util.dual_dfu.sketch.cmd}
+
+# "Burn Bootloader" with the burner app on the same boards: the burner image
+# (iap_flash.image, upload.artifacts.loader) is always uploaded in full at alt 0,
+# through MCUboot's DFU without a port, else through the loader's DFU.
+tools.dfu-util.dual_dfu.iap_flash.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.loader}" -a0 -w
+tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.loader}" -a0
+tools.dfu-util.dual_dfu.iap_flash.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.full.cmd}
+
+tools.dfu-util-port.path={runtime.tools.dfu-util.path}
+tools.dfu-util-port.cmd=dfu-util
+tools.dfu-util-port.upload.params.verbose=-d
+tools.dfu-util-port.upload.params.quiet=
+tools.dfu-util-port.upload.pattern="{path}/{cmd}" --device ,{upload.port.properties.vid}:{upload.port.properties.pid} -S ,{upload.port.properties.serial} -a 0 -D "{upload.artifacts.sketch}"
+
 
 #
 # PICOTOOL
@@ -421,6 +458,12 @@ tools.jlink.cmd.darwin=JLinkExe
 tools.jlink.upload.params.verbose=-v
 tools.jlink.upload.params.quiet=
 tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher.jlink"
+
+# "Burn Bootloader" over SWD with J-Link Commander: the
+# Commander script, which cannot take the image as an argument,
+# is a temporary file.
+tools.jlink.swd_flash.cmd=sh -c 'f=$(mktemp) || exit 1; printf "r\nh\nloadfile \042%s\042\nr\ng\nexit\n" "$1" > "$f"; "$2" -device "$3" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "{swd_flash.image}" "{tools.jlink.cmd}" "{bootloader.target}"
+tools.jlink.swd_flash.cmd.windows=cmd /c '(echo r& echo h& echo loadfile "{swd_flash.image}"& echo r& echo g& echo exit) > "%TEMP%\arduino_swd_flash.jlink" && "{tools.jlink.cmd}" -device {bootloader.target} -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "%TEMP%\arduino_swd_flash.jlink"'
 
 
 #

@@ -261,7 +261,7 @@ for domain in "${domains[@]}"; do
 	image_dir=${domain#* }/zephyr
 	rm -f firmwares/$variant/$name.*
 	for ext in elf bin hex uf2 exe; do
-		for kind in "" .signed; do
+		for kind in "" .signed .signed.dfu; do
 			if [ -f "$image_dir/zephyr$kind.$ext" ]; then
 				cp "$image_dir/zephyr$kind.$ext" firmwares/$variant/$name$kind.$ext
 			fi
@@ -282,6 +282,22 @@ if [ -f firmwares/${variant}/bootloader.hex ] && [ ! -f firmwares/${variant}/bur
 	exit 1
 fi
 
+SQUASH_ARGS=
+if [ -n "$board" ] && [[ -f firmwares/$variant/loader.bin ]]; then
+    # Dynamically extract squash arguments using the Python helper
+    PLATFORM_PATH=$(pwd)
+    BOOTLOADER_FILE="loader.bin"
+    
+    SQUASH_ARGS=$(python3 extra/get_squash_args.py "boards.txt" "${board}" "${PLATFORM_PATH}" "${VARIANT_DIR}" "${BOOTLOADER_FILE}" "${variant}")
+fi
+# extract FLASH_ERASE_DIM as backup in case this information is not present 
+# in the dts file 
+if [[ ! -z $SQUASH_ARGS ]]; then
+	if [[ "$SQUASH_ARGS" =~ --erase_flash_dim[[:space:]]+([^[:space:]]+) ]]; then
+		FLASH_ERASE_DIM="${BASH_REMATCH[1]}"
+	fi
+fi
+
 # Generate the provides.ld file for linked builds
 echo "Generating exported symbol scripts"
 if [ -f "${LOADER_DIR}/zephyr/zephyr.exe" ] ; then
@@ -293,11 +309,19 @@ else
 fi
 extra/gen_provides.py "${LOADER_ELF}" -T > ${VARIANT_DIR}/tls-syms.S
 extra/gen_provides.py "${LOADER_ELF}" -L > ${VARIANT_DIR}/syms-dynamic.ld
+# Squashed boards get _sketch_start and _sketch_max_size from the block below:
+# define each symbol once, scripts reading syms-static.ld expect one match.
+sketch_provides=()
+if [ -z "$SQUASH_ARGS" ]; then
+	sketch_provides=(
+		"*sketch_base_addr=_sketch_start"
+		"*sketch_max_size=_sketch_max_size"
+	)
+fi
 extra/gen_provides.py "${LOADER_ELF}" -LF \
 	"+kheap_llext_heap" \
 	"+kheap__system_heap" \
-	"*sketch_base_addr=_sketch_start" \
-	"*sketch_max_size=_sketch_max_size" \
+	"${sketch_provides[@]}" \
 	"*loader_base_addr=_loader_start" \
 	"*loader_max_size=_loader_max_size" \
 	"malloc=__wrap_malloc" \
@@ -305,6 +329,48 @@ extra/gen_provides.py "${LOADER_ELF}" -LF \
 	"realloc=__wrap_realloc" \
 	"calloc=__wrap_calloc" \
 	"random=__wrap_random" > ${VARIANT_DIR}/syms-static.ld
+
+# Boards squashing the sketch after the loader in the MCUboot slot0 image:
+# the sketch position depends on the loader size, so it is computed here.
+if [ -n "$SQUASH_ARGS" ]; then
+	echo "build.sh: (mcuboot) adding _sketch_start symbol to sym-static.ld"
+	size_bytes=$(wc -c < "${LOADER_DIR}/zephyr/zephyr.bin")
+	
+	# Read the array of values from the python script
+	read -r -a SLOT0_INFO <<< $(python3 extra/extract_slot0_info.py "${LOADER_DIR}/zephyr/zephyr.dts")
+	
+	if [ ${#SLOT0_INFO[@]} -eq 0 ]; then
+		echo "Error: Could not find slot0_partition info in zephyr.dts"
+		exit 1
+	fi
+	
+	SLOT0_ADDR_HEX=${SLOT0_INFO[0]}
+	SLOT0_DIM=${SLOT0_INFO[1]}
+	DTS_FLASH_ERASE_DIM=${SLOT0_INFO[2]}
+	
+	calculated_start=$(( size_bytes + SLOT0_ADDR_HEX ))
+	actual_start=$(printf "0x%X" "$calculated_start")
+	echo "PROVIDE(_sketch_start = ${actual_start});" >> "${VARIANT_DIR}/syms-static.ld"
+	
+	echo "build.sh: (mcuboot) adding _sketch_max_size symbol to sym-static.ld"
+	
+	# Fallback to SQUASH_ARGS flash erase dimension if not found in DTS
+	if [ "$DTS_FLASH_ERASE_DIM" != "None" ] && [ -n "$DTS_FLASH_ERASE_DIM" ]; then
+		USED_FLASH_ERASE_DIM=$DTS_FLASH_ERASE_DIM
+	else
+		USED_FLASH_ERASE_DIM=$FLASH_ERASE_DIM
+	fi
+	
+	if [ -z "$USED_FLASH_ERASE_DIM" ]; then
+		echo "Error: Flash erase dimension not found in DTS or SQUASH_ARGS"
+		exit 1
+	fi
+	
+	# Calculate sketch_max_size = slot0_dimension - sketch_start_offset - (2 * erase_sector)
+	calculated_max_size=$(( SLOT0_DIM - size_bytes - (2 * USED_FLASH_ERASE_DIM) ))
+	actual_max_size=$(printf "0x%X" "$calculated_max_size")
+	echo "PROVIDE(_sketch_max_size = ${actual_max_size});" >> "${VARIANT_DIR}/syms-static.ld"
+fi
 
 cmake -P extra/gen_arduino_files.cmake $variant
 
@@ -378,6 +444,14 @@ if [ ! -z "$board" ]; then
 	board="" update_local_field "version" "$build_version"
 	update_local_field "version" "$build_version"
 
+	# MCUboot image version (major.minor.revision.build) of the squashed
+	# loader+sketch image, as Zephyr signs the loader alone: from loader/VERSION.
+	image_version=$(awk -F' *= *' '
+		$1 == "VERSION_MAJOR" { ma = $2 } $1 == "VERSION_MINOR" { mi = $2 }
+		$1 == "PATCHLEVEL" { pl = $2 } $1 == "VERSION_TWEAK" { tw = $2 }
+		END { printf "%d.%d.%d.%d", ma, mi, pl, tw }' loader/VERSION)
+	update_local_field "build.image_version" "$image_version"
+
 	# sketch load address: start of sketch partition, hex (exact)
 	CODE_ADDR=$(get_value_from_text_file variants/${variant}/syms-static.ld '_sketch_start')
 	if [ -z "$upload_offset" ] ; then
@@ -433,6 +507,23 @@ if [ ! -z "$board" ]; then
 
 	# maximum sketch size: size of sketch partition, decimal (exact limit)
 	CODE_SIZE=$(( $(get_value_from_text_file variants/${variant}/syms-static.ld '_sketch_max_size') ))
+	# Boards squashing the sketch after the loader into one MCUboot slot0 image
+	# (build.zsk_args.squash in boards.txt): _sketch_max_size is slot0 minus the
+	# loader and two erase blocks. The sketch actually loses the loader padding
+	# to an erase block, the image TLVs and MCUboot's trailer erase block.
+	if [ -n "$SQUASH_ARGS" ]; then
+		ERASE_DIM=$USED_FLASH_ERASE_DIM
+		TLV_MAX=512
+		LOADER_PAD=$(( (ERASE_DIM - size_bytes % ERASE_DIM) % ERASE_DIM ))
+		CODE_SIZE=$(( CODE_SIZE + 2 * ERASE_DIM - LOADER_PAD - TLV_MAX - ERASE_DIM ))
+		# Swap-using-offset: the update sits one sector into slot1, and the
+		# swap trailer is larger than the overwrite-only one.
+		CONFIG=firmwares/${variant}/loader.config
+		if grep -q '^CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET=y' $CONFIG; then
+			FOOTER=$(get_value_from_text_file $CONFIG 'CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE')
+			CODE_SIZE=$(( CODE_SIZE - ${FOOTER:-0} ))
+		fi
+	fi
 	update_local_field "upload.maximum_size" $CODE_SIZE
 
 	# maximum data size: configured LLEXT heap size, decimal (larger bound, real limit is smaller)
