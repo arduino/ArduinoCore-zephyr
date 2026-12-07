@@ -7,7 +7,7 @@
 Usage:
     west rak-checkall                        # all checks + loader build
     west rak-checkall --quick                # skip the heavy build step
-    west rak-checkall -b nrf52840dk          # build for another board
+    west rak-checkall -b <board>             # build for another board
     west rak-checkall -v                     # pass -v to every check
     west rak-checkall -q                     # only show output of failures
 

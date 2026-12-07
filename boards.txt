@@ -752,50 +752,6 @@ native_sim.compiler.zephyr.extra_ldflags=-lstdc++ -lsupc++ -lc -lgcc
 
 ##############################################################################################################
 
-nrf52840dk.name=Nordic nRF52840 DK
-nrf52840dk.build.core=arduino
-nrf52840dk.build.crossprefix=arm-zephyr-eabi-
-nrf52840dk.build.compiler_path={runtime.tools.arm-zephyr-eabi-1.0.1.path}/bin/
-nrf52840dk.menu.debug.false=Standard
-nrf52840dk.menu.debug.true=Debug
-nrf52840dk.menu.debug.true.build.zsk_args.debug=-debug
-
-nrf52840dk.menu.link_mode.dynamic=Dynamic
-nrf52840dk.menu.link_mode.static=Static
-nrf52840dk.menu.link_mode.static.build.link_mode=static
-nrf52840dk.menu.link_mode.static.upload.extension=bin-zsk.bin
-
-nrf52840dk.build.zephyr_target=nrf52840dk/nrf52840
-nrf52840dk.build.zephyr_args=--sysbuild
-nrf52840dk.build.zephyr_hals=hal_nordic
-nrf52840dk.build.zephyr_toolchain=arm-zephyr-eabi
-nrf52840dk.build.variant=nrf52840dk_nrf52840
-
-nrf52840dk.build.extra_flags=
-nrf52840dk.build.postbuild.cmd="{tools.imgtool.path}/{tools.imgtool.cmd}" exit
-nrf52840dk.build.board=NRF52840DK
-nrf52840dk.vid.0=0x1915
-nrf52840dk.pid.0=0x5300
-nrf52840dk.upload_port.0.vid=0x1915
-nrf52840dk.upload_port.0.pid=0x5300
-nrf52840dk.upload_port.1.vid=0x1915
-nrf52840dk.upload_port.1.pid=0x5301
-nrf52840dk.upload.target=nrf52840
-nrf52840dk.upload.tool=mcumgr
-nrf52840dk.upload.tool.default=mcumgr
-nrf52840dk.upload.protocol=
-nrf52840dk.upload.transport=
-nrf52840dk.upload.use_1200bps_touch=true
-nrf52840dk.upload.wait_for_upload_port=true
-nrf52840dk.upload.native_usb=true
-nrf52840dk.bootloader.tool=mcumgr
-nrf52840dk.bootloader.tool.default=mcumgr
-nrf52840dk.bootloader.file=zephyr-{build.variant}.bin
-
-nrf52840dk.recipe.hooks.linking.postlink.2.pattern="{runtime.tools.llext-slid.path}/llext-slid" -config "{runtime.platform.path}/firmwares/zephyr-{build.variant}.config" "{build.path}/{build.project_name}.elf"
-
-##########################################################################################
-
 rak4631.name=RAKwireless RAK4631
 rak4631.build.core=arduino
 rak4631.build.crossprefix=arm-zephyr-eabi-

@@ -6,12 +6,6 @@
             "ZEPHYR_TOOLCHAIN_VARIANT": "${config:ZEPHYR_TOOLCHAIN_VARIANT}",
             "ZEPHYR_SDK_INSTALL_DIR": "${config:ZEPHYR_SDK_INSTALL_DIR}",
             // ------------------------------------ //
-            // "BOARD_ARD": "nrf52840dk",
-            // "BOARD_WEST": "nrf52840dk/nrf52840",
-            // "VARIANT": "nrf52840dk_nrf52840",
-            // "BOARD_OPTIONS": "",
-            // "DEVICE": "nrf52840",
-            // ------------------------------------ //
             // "BOARD_ARD": "rak4631",
             // "BOARD_WEST": "rak4631/nrf52840",
             // "VARIANT": "rak4631_nrf52840",
