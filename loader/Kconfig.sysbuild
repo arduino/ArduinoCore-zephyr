@@ -1,0 +1,15 @@
+#
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+source "share/sysbuild/Kconfig"
+
+config BOOT_WATCHDOG_TIMEOUT_MS
+	int "Watchdog timeout in milliseconds"
+	depends on BOOTLOADER_MCUBOOT
+	help
+	  Must be set by the variant, in its sysbuild.conf: the maximum depends
+	  on the SoC watchdog (e.g. about 16384 ms on PIC32CK), so there is no
+	  generic default.

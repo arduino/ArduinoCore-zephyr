@@ -5,6 +5,7 @@
 /boards.local.txt
 /platform.local.txt
 /loader/VERSION
+/burner/VERSION
 /cores/arduino/api/
 /variants/include/
 
@@ -18,3 +19,7 @@ includes.txt
 syms-dynamic.ld
 syms-static.ld
 tls-syms.S
+/variants/native_sim*/libc.a
+/variants/native_sim*/libstdc++.a
+/variants/native_sim*/libsupc++.a
+/variants/native_sim*/libstdc++/

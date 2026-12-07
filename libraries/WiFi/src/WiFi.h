@@ -14,8 +14,10 @@
 #include "utility/wl_definitions.h"
 #include <zephyr/net/wifi_mgmt.h>
 #include "ZephyrClient.h"
+#include "ZephyrServer.h"
 
 using WiFiClient = ZephyrClient;
+using WiFiServer = ZephyrServer;
 
 #define MAX_SCAN_RESULTS 20u
 
@@ -66,6 +68,8 @@ private:
 	static void wifiScanEventHandler(struct net_mgmt_event_callback *cb, uint64_t mgmt_event,
 									 struct net_if *iface);
 	void registerScanEventCallback();
+	struct net_if *staIface();
+	bool deviceReady(bool retry = false);
 
 	inline bool isNetworkFound() const {
 		return (wifiState.flags & WIFI_FLAG_NETWORK_FOUND) != 0u;
@@ -83,6 +87,7 @@ private:
 	};
 
 	struct net_mgmt_event_callback wifiScanCb;
+	bool deviceFailed = false;
 	struct WiFiState wifiState;
 };
 
