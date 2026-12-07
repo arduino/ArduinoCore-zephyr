@@ -436,6 +436,7 @@ tools.mcumgr.conn=--conntype serial --connstring "dev={serial.port},baud=115200,
 tools.mcumgr.loader.cmd="{path}/{cmd}" {conn} image upload -n 1 "{upload.artifacts.loader}"
 tools.mcumgr.sketch.cmd="{path}/{cmd}" {conn} image upload -n 2 "{upload.artifacts.sketch}"
 tools.mcumgr.reset.cmd="{path}/{cmd}" {conn} reset
+tools.mcumgr.iap_flash.cmd={tools.mcumgr.bootloader.pattern}
 
 # arduino-cli never sends the 1200-bps touch for burn-bootloader, so the
 # bootloader pattern sends it itself and waits for MCUboot's port.
