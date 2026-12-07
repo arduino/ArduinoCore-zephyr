@@ -73,13 +73,9 @@ def _build_checks(board):
     if not variant or not target:
         log.die(f"Board '{board}' not found in boards.txt / boards.local.txt")
 
-    # Boards with --sysbuild in their zephyr_args boot through MCUboot (see
-    # extra/build.sh); the loader is then one image among several and has
+    # extra/build.sh builds every board with sysbuild; the loader image has
     # its own build directory, which is where compile_commands.json lives.
-    zephyr_args = utils.board_property(board, "build.zephyr_args") or ""
-    build_dir = f"build/{variant}"
-    if "--sysbuild" in zephyr_args.split():
-        build_dir += "/loader"
+    build_dir = f"build/{variant}/loader"
 
     plain = ["./extra/build.sh", board]
     build = plain + ["-S", "rui-api"]

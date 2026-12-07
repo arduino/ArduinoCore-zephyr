@@ -5,7 +5,7 @@
 # Included by each test project in test/; Twister passes RAK_BOARD and RAK_VARIANT with -x
 
 get_filename_component(sketch_name ${CMAKE_CURRENT_SOURCE_DIR} NAME)
-set(firmware ${CMAKE_CURRENT_LIST_DIR}/../../firmwares/zephyr-${RAK_VARIANT})
+set(firmware ${CMAKE_CURRENT_LIST_DIR}/../../firmwares/${RAK_VARIANT}/loader)
 
 foreach(var RAK_BOARD RAK_VARIANT)
   if(NOT ${var})
