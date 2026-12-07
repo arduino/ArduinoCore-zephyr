@@ -57,3 +57,11 @@ pyocd.protocol=
 pyocd.program.protocol=
 pyocd.program.tool.default=pyocd
 pyocd.program.extra_params=
+
+mcumgr.name=MCUmgr
+mcumgr.communication=serial
+mcumgr.protocol=
+mcumgr.program.protocol=
+mcumgr.program.tool=mcumgr
+mcumgr.program.tool.default=mcumgr
+mcumgr.program.extra_params=
