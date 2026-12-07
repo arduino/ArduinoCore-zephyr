@@ -5,9 +5,9 @@
  */
 
 /* Same flash layout as the loader.  */
-#include "../../../../variants/rak4631_nrf52840/rak4631_nrf52840_partitions.dtsi"
+#include "../../variants/rak4631_nrf52840/rak4631_nrf52840_partitions.dtsi"
 /* Same boot-mode retention area as the loader. */
-#include "../../../../variants/rak4631_nrf52840/rak4631_nrf52840_bootmode.dtsi"
+#include "../../variants/rak4631_nrf52840/rak4631_nrf52840_bootmode.dtsi"
 
 / {
 	aliases {
