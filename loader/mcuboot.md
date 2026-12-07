@@ -10,7 +10,7 @@ If a new key will be used, please run following commands:
 ```shell
 cd <rak-arduino-zephyr>
 <TOOLCHAIN_BASE>/bin/python3 -m pip install -r bootloader/mcuboot/scripts/requirements.txt
-<TOOLCHAIN_BASE>/bin/python3 bootloader/mcuboot/scripts/imgtool.py keygen -k ArduinoCore-zephyr/key/arduino_key_ecdsa-p256.pem -t ecdsa-p256
+<TOOLCHAIN_BASE>/bin/python3 bootloader/mcuboot/scripts/imgtool.py keygen -k ArduinoCore-zephyr/variants/rak4631_nrf52840/key/arduino_key_ecdsa-p256.pem -t ecdsa-p256
 ```
 
 # Updating MCU over UART/USB-CDC
@@ -34,7 +34,7 @@ mcumgr --conntype serial --connstring "/dev/cu.usbserial-xxx,baud=115200" echo h
 
 Other commands to update mcu:
 ```shell
-mcumgr --conntype serial --connstring <connection string> image upload -n 1 ../firmwares/zephyr-rak4631_nrf52840.bin
+mcumgr --conntype serial --connstring <connection string> image upload -n 1 ../firmwares/rak4631_nrf52840/loader.signed.bin
 mcumgr --conntype serial --connstring <connection string> image upload -n 2 ../sketch/arduino_blinky/build/rak.zephyr.rak4631/arduino_blinky.ino.bin-zsk.bin
 
 mcumgr --conntype serial --connstring <connection string> image list

@@ -4,9 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#ifndef CONFIG_ARCH_POSIX
 #include <cmsis_core.h>
+#endif
 #include <zephyr/init.h>
-#include <zephyr/drivers/led.h>
 #include <zephyr/sys/printk.h>
 
 #ifndef CONFIG_CPP
@@ -16,6 +17,7 @@ void __cxa_pure_virtual() {
 }
 #endif
 
+#ifndef CONFIG_ARCH_POSIX
 int disable_mpu_rasr_xn(void) {
 	uint32_t index;
 	/* Kept the max index as 8(irrespective of soc) because the sram
@@ -39,6 +41,7 @@ int disable_mpu_rasr_xn(void) {
 #if defined(CONFIG_ARM_MPU)
 SYS_INIT(disable_mpu_rasr_xn, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
 #endif
+#endif /* !CONFIG_ARCH_POSIX */
 
 #if defined(CONFIG_SOC_SERIES_RP2040)
 /* Raspberry Pi chips do not link CMSIS by default,
@@ -202,58 +205,6 @@ int internal_flash_clean_regs(void) {
 SYS_INIT(internal_flash_clean_regs, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
 #endif // defined(CONFIG_SOC_FLASH_STM32) && defined(CONFIG_SOC_SERIES_STM32H7X)
-
-#if defined(CONFIG_BOARD_ARDUINO_PORTENTA_C33) && defined(CONFIG_LLEXT)
-#include <zephyr/kernel.h>
-#include <zephyr/storage/flash_map.h>
-
-int maybe_flash_bootloader(void) {
-	// memcmp 256bytes of "embedded bootloader" and address 0x400
-	// to avoid the DWT null-pointer detection region.
-	// if they are different, flash the bootloader
-	const uint8_t embedded_bootloader[] = {
-#include "c33_bl_patch/c33_bl.bin.inc"
-	};
-
-	const struct flash_area *fa;
-	int rc;
-
-	rc = flash_area_open(PARTITION_ID(mcuboot), &fa);
-	if (rc) {
-		printk("Failed to open flash area, rc %d\n", rc);
-		return rc;
-	}
-
-	uint8_t flash_bootloader[256];
-	flash_area_read(fa, 0x400, flash_bootloader, 256);
-
-	if (memcmp(&embedded_bootloader[0x400], flash_bootloader, 256) != 0) {
-		// flash the bootloader
-		rc = flash_area_erase(fa, 0, fa->fa_size);
-		if (rc) {
-			printk("Failed to erase flash area, rc %d\n", rc);
-			return rc;
-		}
-		rc = flash_area_write(fa, 0, embedded_bootloader,
-							  ROUND_UP(sizeof(embedded_bootloader), 128));
-		if (rc) {
-			printk("Failed to write flash area, rc %d\n", rc);
-			return rc;
-		}
-		struct led_dt_spec ledb = LED_DT_SPEC_GET(DT_NODELABEL(led3));
-		while (1) {
-			led_on_dt(&ledb);
-			k_msleep(100);
-			led_off_dt(&ledb);
-			k_msleep(100);
-		}
-	}
-	return 0;
-}
-
-SYS_INIT(maybe_flash_bootloader, POST_KERNEL, CONFIG_FILE_SYSTEM_INIT_PRIORITY);
-
-#endif
 
 #if defined(CONFIG_BOARD_ARDUINO_UNO_Q) || defined(CONFIG_BOARD_ARDUINO_VENTUNO_Q)
 #include "matrix.inc"

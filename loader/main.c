@@ -27,6 +27,14 @@ LOG_MODULE_REGISTER(sketch);
 #include "ota/ota_sketch_check.h"
 #include "error_led.h"
 
+#ifdef CONFIG_ARCH_POSIX
+#include <string.h>
+#include <posix_board_if.h>
+
+/* true if a sketch file was mapped at CONFIG_ARDUINO_NATIVE_SKETCH_BASE */
+bool native_sketch_loaded(void);
+#endif
+
 #if defined(CONFIG_RETENTION_BOOT_MODE)
 #include <zephyr/retention/bootmode.h>
 #include <zephyr/sys/reboot.h>
@@ -148,9 +156,26 @@ void llext_entry(void *arg0, void *arg1, void *arg2) {
 #endif /* CONFIG_USERSPACE */
 
 /* Export Flash parameters for use by core building scripts */
+#ifdef CONFIG_ARCH_POSIX
+__attribute__((retain)) const uintptr_t sketch_base_addr = CONFIG_ARDUINO_NATIVE_SKETCH_BASE;
+__attribute__((retain)) const uintptr_t sketch_max_size = CONFIG_ARDUINO_NATIVE_SKETCH_MAX_SIZE;
+#else
 __attribute__((retain)) const uintptr_t sketch_base_addr =
 	DT_PARTITION_ADDR(DT_NODELABEL(user_sketch));
 __attribute__((retain)) const uintptr_t sketch_max_size = DT_REG_SIZE(DT_NODELABEL(user_sketch));
+#endif
+
+/* Determine start address of the loader application */
+#if DT_HAS_PARTITION_LABEL(image_0) /* "image_0" partition address */
+#define LOADER_BASE_ADDR DT_PARTITION_ADDR(DT_NODE_BY_PARTITION_LABEL(image_0))
+#elif DT_HAS_CHOSEN(zephyr_code_partition) /* code partition address */
+#define LOADER_BASE_ADDR DT_PARTITION_ADDR(DT_CHOSEN(zephyr_code_partition))
+#elif CONFIG_FLASH_LOAD_OFFSET /* load offset from Kconfig */
+#define LOADER_BASE_ADDR (CONFIG_FLASH_BASE_ADDRESS + CONFIG_FLASH_LOAD_OFFSET)
+#else /* default: start of Flash */
+#define LOADER_BASE_ADDR CONFIG_FLASH_BASE_ADDRESS
+#endif
+__attribute__((retain)) const uintptr_t loader_base_addr = LOADER_BASE_ADDR;
 
 /* Determine maximum size of the loader application */
 #if DT_HAS_PARTITION_LABEL(image_0) /* "image_0" partition size */
@@ -169,9 +194,19 @@ __attribute__((retain)) const uintptr_t loader_max_size = LOADER_MAX_SIZE;
 struct backup_store {
 	uint32_t wait_for_app_magic;
 };
+#ifndef CONFIG_ARCH_POSIX
 extern volatile __stm32_backup_sram_section struct backup_store backup;
+#endif
 
 static int loader(const struct shell *sh) {
+#ifdef CONFIG_ARCH_POSIX
+	uintptr_t base_addr = CONFIG_ARDUINO_NATIVE_SKETCH_BASE;
+
+	char header[SKETCH_HEADER_LEN] = {0};
+	if (native_sketch_loaded()) {
+		memcpy(header, (const void *)base_addr, sizeof(header));
+	}
+#else
 	const struct flash_area *fa;
 	int rc;
 
@@ -196,6 +231,7 @@ static int loader(const struct shell *sh) {
 		recoverable_error_led();
 		return rc;
 	}
+#endif /* CONFIG_ARCH_POSIX */
 
 	bool sketch_valid = true;
 	struct sketch_header_v1 *sketch_hdr = (struct sketch_header_v1 *)(header + 7);
@@ -368,7 +404,9 @@ static int loader(const struct shell *sh) {
 
 		extern struct k_heap llext_heap;
 		typedef void (*entry_point_t)(struct k_heap *heap, size_t heap_size);
-		entry_point_t entry_point = (entry_point_t)(base_addr + SKETCH_HEADER_LEN + 1);
+		/* bit 0 selects Thumb state on ARM */
+		entry_point_t entry_point =
+			(entry_point_t)(base_addr + SKETCH_HEADER_LEN + (IS_ENABLED(CONFIG_ARM) ? 1 : 0));
 		entry_point(&llext_heap, llext_heap.heap.init_bytes);
 		// should never reach here
 		for (;;) {
@@ -476,13 +514,21 @@ SHELL_CMD_REGISTER(sketch, NULL, "Run sketch", loader);
 #endif
 
 int main(void) {
+	int rc = loader(NULL);
+
+#ifdef CONFIG_ARCH_POSIX
+	/* a sketch that runs never returns here: end the process on failure */
+	posix_exit(rc == 0 ? 0 : 1);
+#endif
+
 #if ZARD_FIRST_SERIAL_IS_SERIALUSB && defined(CONFIG_RETENTION_BOOT_MODE)
 	/* No sketch running: keep USB up so the 1200-bps touch still works. */
-	if (loader(NULL) != 0 && _usbd == NULL) {
+	if (rc != 0 && _usbd == NULL) {
 		loader_usb_enable();
 	}
 #else
-	loader(NULL);
+	(void)rc;
 #endif
+
 	return 0;
 }

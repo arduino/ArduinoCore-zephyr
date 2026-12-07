@@ -53,7 +53,7 @@ class UnitCheck(utils.CheckCommand):
         if not variant or not target:
             log.die(f"Board '{args.board}' not found in boards.txt / boards.local.txt")
 
-        config = utils.REPO_ROOT / "firmwares" / f"zephyr-{variant}.config"
+        config = utils.REPO_ROOT / "firmwares" / variant / "loader.config"
         if not config.is_file() or (
             "CONFIG_RAK_CPPUTEST=y" not in config.read_text().splitlines()
         ):

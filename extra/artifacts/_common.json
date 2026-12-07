@@ -21,12 +21,12 @@
     {
       "packager": "arduino",
       "name": "dfu-util",
-      "version": "0.11.0-arduino5"
+      "version": "0.11.0-arduino6"
     },
     {
       "packager": "arduino",
       "name": "bossac",
-      "version": "1.9.1-arduino2"
+      "version": "1.9.1-arduino7"
     },
     {
       "packager": "arduino",

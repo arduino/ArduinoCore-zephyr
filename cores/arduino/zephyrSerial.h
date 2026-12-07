@@ -135,7 +135,8 @@ protected:
 	 * Protected by rx.lock.
 	 */
 	bool rxThrottled = false;
-	volatile bool flushing = false;
+
+	volatile bool txDone = true;
 };
 
 } // namespace arduino

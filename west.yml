@@ -40,6 +40,7 @@ manifest:
           - lvgl
           - fatfs
           - loramac-node
+          - picolibc
           - zcbor
         path-allowlist:
           - modules/hal/*

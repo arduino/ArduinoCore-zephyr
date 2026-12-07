@@ -115,7 +115,6 @@ jobs:
         working-directory: ${{ env.MODULE_PATH }}
         run: |
           mkdir -p venv/bin && touch venv/bin/activate
-          ./extra/build.sh nrf52840dk -S rui-api
           ./extra/build.sh rak4631 -S rui-api
 
       - name: Fetch the PR base branch
@@ -138,7 +137,6 @@ jobs:
         run: |
           mkdir -p "$ARDUINO_DIRECTORIES_USER/hardware/rak"
           ln -sfn "$PWD" "$ARDUINO_DIRECTORIES_USER/hardware/rak/zephyr"
-          west rak-sketch-check -b nrf52840dk
           west rak-sketch-check -b rak4631 --baseboard rak19007
 
       - name: Build the loader without rui-api and compile sketches
@@ -163,5 +161,4 @@ jobs:
         # in sync with what 'west rak-checkall' builds locally.
         working-directory: ${{ env.MODULE_PATH }}
         run: |
-          west rak-sample-check -b nrf52840dk/nrf52840
           west rak-sample-check -b rak4631/nrf52840
