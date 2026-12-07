@@ -138,6 +138,20 @@ int loader_usb_enable(void) {
 }
 
 #if CONFIG_SHELL
+/*
+ * If the zephyr,shell-uart chosen device is a CDC-ACM port of its own, not the
+ * sketch's 'Serial' port, the shell stays there. Otherwise it is moved to the
+ * sketch's USB port once USB is enabled.
+ */
+#define SHELL_ON_OWN_CDC_PORT                                                                      \
+	(DT_HAS_CHOSEN(zephyr_shell_uart) &&                                                           \
+	 DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_shell_uart), zephyr_cdc_acm_uart) &&                      \
+	 !DT_SAME_NODE(DT_CHOSEN(zephyr_shell_uart),                                                   \
+				   DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), cdc_acm_serial, 0)))
+
+#if SHELL_ON_OWN_CDC_PORT
+static const struct device *const shell_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_shell_uart));
+#else
 static int enable_shell_usb(void) {
 	bool log_backend = CONFIG_SHELL_BACKEND_SERIAL_LOG_LEVEL > 0;
 	uint32_t level = (CONFIG_SHELL_BACKEND_SERIAL_LOG_LEVEL > LOG_LEVEL_DBG) ?
@@ -149,6 +163,7 @@ static int enable_shell_usb(void) {
 
 	return 0;
 }
+#endif
 #endif
 #endif
 
@@ -265,7 +280,21 @@ static int loader(const struct shell *sh) {
 #else
 	int debug = (!sketch_valid) || (sketch_hdr->flags & SKETCH_FLAG_DEBUG);
 #endif
-#if CONFIG_SHELL
+#if CONFIG_SHELL && SHELL_ON_OWN_CDC_PORT
+	if (k_current_get() == &z_main_thread) {
+		// the shell already runs on its own port, only enable USB
+		loader_usb_enable();
+		if (debug) {
+			int dtr;
+			do {
+				// wait for the shell port to open
+				uart_line_ctrl_get(shell_dev, UART_LINE_CTRL_DTR, &dtr);
+				k_sleep(K_MSEC(100));
+			} while (!dtr);
+			LOG_INF("shell: port open (DTR set)");
+		}
+	}
+#elif CONFIG_SHELL
 	// Compare the thread object, not its name: k_thread_name_get() returns
 	// NULL when CONFIG_THREAD_NAME is disabled, making the strcmp() undefined
 	// behaviour and silently skipping USB setup on any board that does not
@@ -593,6 +622,15 @@ int main(void) {
 	/* a sketch that runs never returns here: end the process on failure */
 	posix_exit(rc == 0 ? 0 : 1);
 #endif
+
+#if ZARD_FIRST_SERIAL_IS_SERIALUSB && defined(CONFIG_RETENTION_BOOT_MODE)
+	/* No sketch running: keep USB up so the 1200-bps touch still works. */
+	if (rc != 0 && _usbd == NULL) {
+		loader_usb_enable();
+	}
+#else
 	(void)rc;
+#endif
+
 	return 0;
 }
