@@ -34,12 +34,6 @@ jlink.bootloader.pattern={swd_flash.pattern}
 jlink.programmer.protocol=jlink
 jlink.programmer.transport_script={runtime.platform.path}/debugger/select_swd.cfg
 
-openocd.name=OpenOCD
-openocd.protocol=SWD
-openocd.program.tool=openocd
-openocd.program.tool.default=openocd
-openocd.program.extra_params=
-
 # Fake programmer: does not override the board's bootloader.tool, so "Burn
 # Bootloader" uploads the bootloader updater with the board's own upload tool,
 # through the bootloader already on the board (in-application programming).

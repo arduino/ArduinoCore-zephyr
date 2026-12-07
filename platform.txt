@@ -428,6 +428,7 @@ tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher
 #
 
 tools.mcumgr.path={runtime.tools.mcumgr.path}
+tools.mcumgr.loader.format=bin
 tools.mcumgr.cmd=mcumgr
 tools.mcumgr.cmd.windows=mcumgr.exe
 tools.mcumgr.conn=--conntype serial --connstring "dev={serial.port},baud=115200,mtu=4096"
