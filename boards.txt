@@ -750,7 +750,7 @@ native_sim.compiler.zephyr.extra_cxxflags=-I{build.variant.path}/libstdc++/inclu
 native_sim.compiler.zephyr.common_ldflags=-fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-unwind-tables -fno-use-cxa-atexit -nostdlib -no-pie -static -Wl,--no-warn-rwx-segments -Wl,-u,__cxa_allocate_exception -Wl,--build-id=none
 native_sim.compiler.zephyr.extra_ldflags=-lstdc++ -lsupc++ -lc -lgcc
 
-##############################################################################################################
+##########################################################################################
 
 rak4631.name=RAKwireless RAK4631
 rak4631.build.core=arduino

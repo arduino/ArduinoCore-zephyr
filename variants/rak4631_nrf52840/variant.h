@@ -84,8 +84,7 @@
 #define PIN_LED2 WB_LED2
 #define PIN_LED3 WB_LED3
 
-#define LED_BUILTIN PIN_LED1
-#define LED_CONN    PIN_LED2
+#define LED_CONN PIN_LED2
 
 #define LED_GREEN PIN_LED1
 #define LED_BLUE  PIN_LED2
