@@ -257,21 +257,6 @@ static int loader(const struct shell *sh) {
 			LOG_INF("shell: port open (DTR set)");
 		}
 	}
-#if CONFIG_LOG
-	for (int i = 0; i < log_backend_count_get(); i++) {
-		const struct log_backend *backend;
-		backend = log_backend_get(i);
-		if (log_backend_is_active(backend)) {
-			// autostarted or already managed by the shell
-			continue;
-		}
-		log_backend_init(backend);
-		log_backend_enable(backend, backend->cb->ctx, CONFIG_LOG_DEFAULT_LEVEL);
-		if (!debug) {
-			break;
-		}
-	}
-#endif
 #elif CONFIG_SHELL
 	// Compare the thread object, not its name: k_thread_name_get() returns
 	// NULL when CONFIG_THREAD_NAME is disabled, making the strcmp() undefined
