@@ -99,10 +99,12 @@
 /* 'Serial1', 'Serial2' and 'Wire' (zephyr,user below) */
 &uart0 {
 	status = "okay";
+	zephyr,deferred-init;
 };
 
 &uart1 {
 	status = "okay";
+	zephyr,deferred-init;
 };
 
 &i2c0 {

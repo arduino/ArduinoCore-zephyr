@@ -14,6 +14,8 @@
 
 #include <api/String.h>
 
+#include <rak/RAKSleep.h>
+
 /**
  * @defgroup rak_system RAK System
  * @brief RUI-compatible system API.
@@ -217,6 +219,7 @@ public:
 	repoInfo repoInfo;               /**< Zephyr repository version. */
 	rziVersion rziVersion;           /**< RZI version. */
 	lorawanVersion lorawanVersion;   /**< LoRaWAN stack version. */
+	RAKSleep sleep;                  /**< Sleep functions. */
 };
 
 } // namespace rak
