@@ -23,6 +23,10 @@ void __attribute__((weak)) initVariant(void) {
 void __attribute__((weak)) __loopHook(void) {
 }
 
+// This function can be overwritten by one library.
+void __attribute__((weak)) __setupHook(void) {
+}
+
 int main(void) {
 #if ZARD_BOARD_HAS_SERIALUSB
 	SerialUSB.begin(115200);
@@ -35,6 +39,8 @@ int main(void) {
 #endif
 
 	setup();
+
+	__setupHook();
 
 	for (;;) {
 		loop();
