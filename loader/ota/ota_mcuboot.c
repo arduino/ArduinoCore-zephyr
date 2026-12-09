@@ -34,12 +34,19 @@ static size_t expected;
 static size_t received;
 static bool writing;
 static bool staged;
+/* First error of the update in progress: returned until ota_write_end(). */
+static int failed;
 
 int ota_write_begin(enum ota_type type, size_t size) {
 	const struct flash_area *fa;
 	int rc;
 
 	ARG_UNUSED(type);
+
+	if (size == 0) {
+		return -EINVAL;
+	}
+
 	writing = false;
 	staged = false;
 
@@ -57,7 +64,7 @@ int ota_write_begin(enum ota_type type, size_t size) {
 	img_start = boot_get_image_start_offset(SLOT1_ID);
 
 	/* The image must end before the trailer MCUboot keeps at the slot's end. */
-	if (size == 0 || size > slot1_max_image_size(fa, img_start)) {
+	if (size > slot1_max_image_size(fa, img_start)) {
 		LOG_ERR("image of %u bytes does not fit slot1", (unsigned)size);
 		flash_area_close(fa);
 		return -EFBIG;
@@ -77,6 +84,7 @@ int ota_write_begin(enum ota_type type, size_t size) {
 
 	expected = size;
 	received = 0;
+	failed = 0;
 	writing = true;
 	return 0;
 }
@@ -87,18 +95,21 @@ int ota_write(const void *buf, size_t len) {
 	if (!writing) {
 		return -EBADF;
 	}
+	if (failed < 0) {
+		return failed;
+	}
 
-	if (received + len > expected) {
+	if (len > expected - received) {
 		LOG_ERR("more data than announced (%u bytes)", (unsigned)expected);
-		writing = false;
-		return -EFBIG;
+		failed = -EFBIG;
+		return failed;
 	}
 
 	rc = flash_img_buffered_write(&img_ctx, buf, len, false);
 	if (rc) {
 		LOG_ERR("slot1 write failed: %d", rc);
-		writing = false;
-		return rc;
+		failed = rc < 0 ? rc : -EIO;
+		return failed;
 	}
 
 	received += len;
@@ -114,6 +125,10 @@ int ota_write_end(void) {
 	}
 
 	writing = false;
+	if (failed < 0) {
+		return failed;
+	}
+
 	rc = flash_img_buffered_write(&img_ctx, NULL, 0, true);
 	if (rc) {
 		LOG_ERR("slot1 flush failed: %d", rc);
@@ -133,6 +148,10 @@ int ota_write_end(void) {
 static int ota_ready(void) {
 	struct mcuboot_img_header hdr;
 	int rc;
+
+	if (writing) {
+		return -EBUSY;
+	}
 
 	if (!staged) {
 		LOG_WRN("tried to perform an ota without an image staged");
