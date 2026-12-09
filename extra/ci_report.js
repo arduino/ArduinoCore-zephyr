@@ -798,6 +798,64 @@ function sizeCards(m, view) {
   return { boards, sketches, median };
 }
 
+// diverging bar of a region: the biggest shrink on the left of the axis, the
+// biggest growth on the right, log-scaled to the largest change of the
+// region (a big outlier must not flatten the small changes); noise is dimmed
+function deltaBar(g, maxAbs) {
+  const side = (d) => {
+    if (!isNum(d) || d === 0) return '';
+    const w = Math.max(1, Math.round(50 * Math.log1p(Math.abs(d)) / Math.log1p(maxAbs)));
+    return `<i class='${d > 0 ? 'up' : 'dn'}${Math.abs(d) <= NOISE_BYTES ? ' noise' : ''}' style='width:${w}%'></i>`;
+  };
+  return `<span class='dv'>${side(g.shrink)}${side(g.growth)}</span>`;
+}
+
+function renderChangesTab(m, view) {
+  if (m.p.size_deltas === 'unavailable') return note('no delta (base reports unavailable)');
+  const { boards, sketches, median } = sizeCards(m, view);
+  if (m.p.size_deltas !== 'available' || !boards.length) return EMPTY;
+  const maxAbs = Object.fromEntries(SIZE_REGIONS.map((r) =>
+    [r, Math.max(1, ...[...boards, ...sketches].map((c) => Math.abs(c.regions[r].biggest ?? 0)))]));
+  const line = (c, r, name) => {
+    const g = c.regions[r];
+    const cap = g.total
+      ? [g.pct === null ? '' : `${g.pct > 0 ? '+' : ''}${g.pct.toFixed(3)}%`, `${g.over}/${g.total} above ±${NOISE_BYTES}`,
+         g.missing ? `+${g.missing} n/a` : ''].filter(Boolean).join(' · ')
+      : `${g.missing} without base`;
+    // (both sides when the region has a growth and a shrink)
+    const both = g.growth !== null && g.shrink !== null;
+    const v = !g.total ? "<span class='v'>n/a</span>"
+      : both ? `<span class='v'>${signed(g.growth)} / ${signed(g.shrink)}</span>`
+        : `<span class='v ${g.biggest > 0 ? 'up' : g.biggest < 0 ? 'dn' : ''}'>${signed(g.biggest)}</span>`;
+    return `<div class='ln'><span class='k'>${name}</span>${deltaBar(g, maxAbs[r])}${v}<span class='cap'>${cap}</span></div>`;
+  };
+  const card2 = (c) => `<button class='card2${c.noise ? ' noise' : ''}' data-sel='${c.kind === 'board' ? 'boards' : 'tests'}' data-kind='${c.kind}'`
+    + ` data-id='${esc(c.id)}' data-then='sizes'><b>${esc(c.label)}</b> <span class='cap'>${esc(c.sub)}</span>`
+    + `${line(c, 'flash', 'Flash')}${line(c, 'ram', 'RAM')}</button>`;
+  // the median change, in the titles of the lists (when it is not 0), bold,
+  // red or green when over the noise threshold
+  const biased = SIZE_REGIONS.some((r) => median[r] !== 0);
+  const med = (r) => `<b${Math.abs(median[r]) > NOISE_BYTES ? ` class='${median[r] > 0 ? 'up' : 'dn'}'` : ''}>${signed(median[r])}</b>`;
+  const medianText = biased ? ` <span class='cap'>median Flash ${med('flash')} · RAM ${med('ram')}</span>` : '';
+  // the median change of the hidden cards, colored by its sign like the
+  // values of the cards
+  const medianValue = (r) => (median[r] === 0 ? '0'
+    : `<span class='${median[r] > 0 ? 'up' : 'dn'}'>${signed(median[r])}</span>`);
+  // a list: the median and the checkbox that shows its noise cards in its
+  // title line, one grayed card for the noise cards that shows them too
+  const list = (id, title, cards, noun, plural) => {
+    const noise = cards.filter((c) => c.noise);
+    const open = view.noise?.has(id);
+    const shown = [...cards.filter((c) => !c.noise), ...(open ? noise : [])];
+    const hidden = open || !noise.length ? ''
+      : `<button class='card2 gray' data-noise='${id}'><b>${noise.length} ${noise.length === 1 ? noun : plural}</b>`
+        + ` <span class='cap'>with Flash: ${medianValue('flash')} · RAM: ${medianValue('ram')} (±${NOISE_BYTES}) · click to show</span></button>`;
+    const check = noise.length ? `<label class='noisebox'><input type='checkbox' data-noise='${id}'${open ? ' checked' : ''}> show noise (${noise.length})</label>` : '';
+    return `<h4>${title}${medianText}${check}</h4><div class='cards'>${shown.map(card2).join('')}${hidden}</div>`;
+  };
+  return list('boards', 'Boards', boards, 'board', 'boards') + list('sketches', 'Sketches', sketches, 'sketch', 'sketches');
+}
+
 // --- page
 
 function renderPage(m, view) {
@@ -846,7 +904,7 @@ function readPresets(search, m) {
 const api = {
   escapeHtml: esc, matches, hl, buildModel, selectTests, badge, issueKey, cardGroups,
   renderSidebar, renderFilterBar, renderHeader, pageTitle, renderRecap, renderTabs, renderIssuesTab,
-  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, sizeCards, NOISE_BYTES, renderPage,
+  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, sizeCards, renderChangesTab, NOISE_BYTES, renderPage,
   readPresets, selectEntry, sameControl,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -862,8 +920,8 @@ async function decode(text) {
 
 function start(p) {
   const m = buildModel(p);
-  const view = { filter: '', boards: { kind: 'all' }, tests: { kind: 'all' }, tab: 'issues',
-                 open: new Set(), collapsed: new Set(), ...readPresets(location.search, m),
+  const view = { filter: '', boards: { kind: 'all' }, tests: { kind: 'all' }, tab: defaultTab(m),
+                 open: new Set(), collapsed: new Set(), noise: new Set(), ...readPresets(location.search, m),
                  theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' };
   const app = document.getElementById('app');
   document.title = pageTitle(m);
@@ -950,6 +1008,9 @@ function start(p) {
       e.preventDefault();
     } else if (el.dataset.memall !== undefined) {
       view.memAll = !view.memAll;
+    } else if (el.dataset.noise !== undefined) {
+      // (the noise cards of a list: boards or sketches)
+      if (view.noise.has(el.dataset.noise)) view.noise.delete(el.dataset.noise); else view.noise.add(el.dataset.noise);
     } else if (el.dataset.kcset) {
       view.kconfigSet = el.dataset.kcset;
     } else if (el.dataset.themeToggle !== undefined) {
