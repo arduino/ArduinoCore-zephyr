@@ -254,7 +254,12 @@ static int loader(const struct shell *sh) {
 	}
 
 #if ZARD_FIRST_SERIAL_IS_SERIALUSB
+#ifdef CONFIG_USE_DFU_FLASH_UPDATES
+	/* An invalid sketch goes to the DFU, which needs the controller. */
+	int debug = sketch_valid && (sketch_hdr->flags & SKETCH_FLAG_DEBUG);
+#else
 	int debug = (!sketch_valid) || (sketch_hdr->flags & SKETCH_FLAG_DEBUG);
+#endif
 #if CONFIG_SHELL
 	// Compare the thread object, not its name: k_thread_name_get() returns
 	// NULL when CONFIG_THREAD_NAME is disabled, making the strcmp() undefined
@@ -372,10 +377,14 @@ static int loader(const struct shell *sh) {
 	if (!sketch_valid) {
 		recoverable_error_led();
 #ifdef CONFIG_USE_DFU_FLASH_UPDATES
-		wait_for_dfu_update();
-#else
-		return -EINVAL;
+		/* The DFU device needs the controller: release the loader's USB
+		 * device, if debug brought it up. Returns only on failure. */
+#if ZARD_FIRST_SERIAL_IS_SERIALUSB
+		(void)loader_usb_disable();
 #endif
+		wait_for_dfu_update();
+#endif
+		return -EINVAL;
 	}
 
 	size_t sketch_buf_len = sketch_hdr->len;
