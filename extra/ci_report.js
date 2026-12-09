@@ -678,18 +678,29 @@ function renderKconfigTab(m, view) {
   return tools + (table(['Option', ...boards.map((b) => code(m.label(b)))], rows, 'kconfig') || EMPTY);
 }
 
-function renderSizesTab(m, view) {
+// label of a sketch of the sizes: the one of its tests, if it has any
+function sketchLabelOf(m, sketch) {
+  const t = m.p.tests.find((x) => sketchKey(x.sketch) === sketchKey(sketch));
+  return t ? m.sketchLabel(t) : sketch;
+}
+
+// sizes of the selected boards and sketches (sidebar) that match the filter
+function sizeRows(m, view) {
   const f = view.filter ?? '';
-  const deltas = m.p.size_deltas;
   const boards = new Set(selectedBoards(m, view));
   const sel = view.tests ?? { kind: 'all' };
   const sketches = sel.kind === 'group' ? new Set(m.groups.get(sel.id) ?? []) : sel.kind === 'sketch' ? new Set([sel.id]) : null;
-  const labelOf = (sketch) => { const t = m.p.tests.find((x) => sketchKey(x.sketch) === sketchKey(sketch)); return t ? m.sketchLabel(t) : sketch; };
+  return m.p.sizes.filter((s) => boards.has(s.board) && (!sketches || sketches.has(sketchKey(s.sketch))))
+    .filter((s) => matches([s.sketch, sketchLabelOf(m, s.sketch), m.label(s.board), s.board, s.link_mode].join('\n'), f));
+}
+
+function renderSizesTab(m, view) {
+  const deltas = m.p.size_deltas;
+  const labelOf = (sketch) => sketchLabelOf(m, sketch);
   const num = (v) => (isNum(v) ? String(v) : '–');
   const delta = (d) => (deltas !== 'available' ? '' : isNum(d) && d !== 0 ? `<td class='n ${d > 0 ? 'up' : 'dn'}'>${signed(d)}</td>` : `<td class='n'>${isNum(d) ? 0 : ''}</td>`);
   const fmt = (v) => `<td class='n'>${num(v?.used)}</td><td class='n'>${pct(v?.used, v?.max)}</td>${delta(v?.delta)}`;
-  const rows = m.p.sizes.filter((s) => boards.has(s.board) && (!sketches || sketches.has(sketchKey(s.sketch))))
-    .filter((s) => matches([s.sketch, labelOf(s.sketch), m.label(s.board), s.board, s.link_mode].join('\n'), f))
+  const rows = sizeRows(m, view)
     .sort((a, b) => labelOf(a.sketch).localeCompare(labelOf(b.sketch)) || m.label(a.board).localeCompare(m.label(b.board))
       || a.link_mode.localeCompare(b.link_mode))
     .map((s) => `<tr><td title='${esc(s.sketch)}'>${code(labelOf(s.sketch))}</td>${boardCell(m, s.board)}<td>${esc(s.link_mode)}</td>${fmt(s.flash)}${fmt(s.ram)}</tr>`);
