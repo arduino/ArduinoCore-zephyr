@@ -518,8 +518,15 @@ function renderRecap(m, view) {
 
 // --- tabs
 
-const TABS = [['issues', 'Test issues'], ['warnings', 'Loader warnings'], ['memory', 'Memory'],
-  ['kconfig', 'Kconfig'], ['sizes', 'Sketch sizes']];
+const TABS = [['issues', 'Test issues'], ['changes', 'Size changes'], ['sizes', 'Sketch sizes'],
+  ['warnings', 'Loader warnings'], ['memory', 'Memory'], ['kconfig', 'Kconfig']];
+
+// tab shown first: the size changes when there is no test issue to look at
+// (and deltas to show), the test issues otherwise
+function defaultTab(m) {
+  const issues = m.p.tests.some((t) => t.status >= m.S.INVALID_EXCEPTION);
+  return !issues && m.p.size_deltas === 'available' ? 'changes' : 'issues';
+}
 
 function renderTabs(m, view) {
   const tab = view.tab ?? 'issues';
@@ -535,7 +542,7 @@ function renderTabs(m, view) {
 
 function renderTab(m, view, tab) {
   const fn = { issues: renderIssuesTab, warnings: renderWarningsTab, memory: renderMemoryTab,
-               kconfig: renderKconfigTab, sizes: renderSizesTab }[tab] ?? renderIssuesTab;
+               kconfig: renderKconfigTab, sizes: renderSizesTab, changes: renderChangesTab }[tab] ?? renderIssuesTab;
   return fn(m, view);
 }
 
@@ -871,17 +878,17 @@ const renderMain = (m, view) => renderFilterBar(m, view) + `<div class='pagehead
 
 // whether two elements are the same control (data attributes), to focus it
 // again after a render
-const CONTROL_KEYS = ['sel', 'kind', 'id', 'tab', 'toggle', 'clear', 'memall', 'kcset', 'themeToggle', 'copy'];
+const CONTROL_KEYS = ['sel', 'kind', 'id', 'tab', 'toggle', 'clear', 'memall', 'kcset', 'noise', 'then', 'themeToggle', 'copy'];
 const sameControl = (a, b) => CONTROL_KEYS.some((k) => a[k] !== undefined) && CONTROL_KEYS.every((k) => a[k] === b[k]);
 
 // view presets from the URL query (direct links to the page: GitHub drops
 // the query on the artifact link); unknown ids are ignored
 // selection of a sidebar entry: the board (artifact, board, SoC) and the
 // test selections are exclusive; clicking the selected entry, or All,
-// goes back to all
-function selectEntry(view, side, kind, id) {
+// goes back to all (not with toggle: false, for the cards of the sizes)
+function selectEntry(view, side, kind, id, { toggle = true } = {}) {
   const cur = view[side] ?? { kind: 'all' };
-  const sel = kind === 'all' || (cur.kind === kind && cur.id === id) ? { kind: 'all' } : { kind, id };
+  const sel = kind === 'all' || (toggle && cur.kind === kind && cur.id === id) ? { kind: 'all' } : { kind, id };
   return { boards: { kind: 'all' }, tests: { kind: 'all' }, [side]: sel };
 }
 
@@ -904,7 +911,7 @@ function readPresets(search, m) {
 const api = {
   escapeHtml: esc, matches, hl, buildModel, selectTests, badge, issueKey, cardGroups,
   renderSidebar, renderFilterBar, renderHeader, pageTitle, renderRecap, renderTabs, renderIssuesTab,
-  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, sizeCards, renderChangesTab, NOISE_BYTES, renderPage,
+  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, defaultTab, sizeCards, renderChangesTab, NOISE_BYTES, renderPage,
   readPresets, selectEntry, sameControl,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -984,11 +991,11 @@ function start(p) {
   window.addEventListener('scroll', pinHeaders, { passive: true });
   window.addEventListener('resize', () => { fitRecap(); pinHeaders(); });
 
-  const select = (side, kind, id) => Object.assign(view, selectEntry(view, side, kind, id));
+  const select = (side, kind, id, toggle = true) => Object.assign(view, selectEntry(view, side, kind, id, { toggle }));
 
   let timer; // debounce of the filter box
   app.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-sel], [data-clear], [data-toggle], [data-tab], [data-memall], [data-kcset], [data-theme-toggle], [data-copy], summary, tr[data-board]');
+    const el = e.target.closest('[data-sel], [data-clear], [data-toggle], [data-tab], [data-memall], [data-noise], [data-kcset], [data-theme-toggle], [data-copy], summary, tr[data-board]');
     if (!el) return;
     if (el.dataset.copy === 'memory') {
       // no render: only the button text changes
@@ -1023,7 +1030,9 @@ function start(p) {
       const key = el.dataset.toggle;
       if (view.collapsed.has(key)) view.collapsed.delete(key); else view.collapsed.add(key);
     } else if (el.dataset.sel) {
-      select(el.dataset.sel, el.dataset.kind, el.dataset.id);
+      // (the cards of the size changes always select, and open the sizes of their selection)
+      select(el.dataset.sel, el.dataset.kind, el.dataset.id, !el.dataset.then);
+      if (el.dataset.then) view.tab = el.dataset.then;
     } else if (el.dataset.clear) {
       const c = el.dataset.clear;
       if (c === 'boards' || c === 'all') view.boards = { kind: 'all' };
