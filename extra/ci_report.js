@@ -729,6 +729,75 @@ function renderSizesTab(m, view) {
     + table(['Sketch', 'Board', 'Link mode', 'Flash', '%', ...d, 'RAM', '%', ...d], rows);
 }
 
+// --- size change cards
+
+// size changes up to this many bytes are noise (build to build churn)
+const NOISE_BYTES = 64;
+const SIZE_REGIONS = ['flash', 'ram'];
+
+// Card of a group of sizes: per region, the biggest change (largest in
+// absolute value, sign kept) and its percent of the region, the biggest
+// growth and the biggest shrink (so a growth is not hidden by a bigger
+// shrink), how many values are above the noise floor around the median of
+// the region (a shared bias is noise), and how many have no base (left out,
+// never counted as 0)
+function sizeCard(kind, id, label, sub, entries, median) {
+  const regions = {};
+  for (const r of SIZE_REGIONS) {
+    const valid = entries.filter((e) => isNum(e[r]?.delta));
+    const biggest = valid.reduce((a, e) => (a === null || Math.abs(e[r].delta) > Math.abs(a[r].delta) ? e : a), null);
+    const max = biggest?.[r].max;
+    const deltas = valid.map((e) => e[r].delta);
+    regions[r] = {
+      biggest: biggest ? biggest[r].delta : null,
+      growth: Math.max(0, ...deltas) || null,
+      shrink: Math.min(0, ...deltas) || null,
+      pct: biggest && isNum(max) && max > 0 ? 100 * biggest[r].delta / max : null,
+      over: deltas.filter((d) => Math.abs(d - median[r]) > NOISE_BYTES).length,
+      total: valid.length,
+      missing: entries.length - valid.length,
+    };
+  }
+  const biggests = SIZE_REGIONS.filter((r) => regions[r].total).map((r) => Math.abs(regions[r].biggest));
+  return { kind, id, label, sub, regions, rank: Math.max(0, ...biggests),
+           noise: SIZE_REGIONS.every((r) => regions[r].total && regions[r].over === 0) };
+}
+
+// the median change of each region needs this many values: with fewer it is
+// the data itself (a lone card would be hidden as the typical one), 0 is used
+const MEDIAN_MIN_VALUES = 8;
+
+function medianChanges(rows) {
+  const median = {};
+  for (const r of SIZE_REGIONS) {
+    const v = rows.map((e) => e[r]?.delta).filter(isNum).sort((a, b) => a - b);
+    median[r] = v.length < MEDIAN_MIN_VALUES ? 0 : Math.round((v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2);
+  }
+  return median;
+}
+
+// board cards and sketch cards of the sizes of the selection, biggest first
+function sizeCards(m, view) {
+  const rows = sizeRows(m, view);
+  const median = medianChanges(rows);
+  const group = (keyOf) => {
+    const groups = new Map();
+    for (const s of rows) {
+      const k = keyOf(s);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(s);
+    }
+    return groups;
+  };
+  const order = (a, b) => b.rank - a.rank || a.label.localeCompare(b.label);
+  const count = (entries, field) => new Set(entries.map((s) => field(s))).size;
+  const boards = [...group((s) => s.board)].map(([b, es]) =>
+    sizeCard('board', b, m.label(b), `${count(es, (s) => sketchKey(s.sketch))} sketches`, es, median)).sort(order);
+  const sketches = [...group((s) => sketchKey(s.sketch))].map(([k, es]) =>
+    sizeCard('sketch', k, sketchLabelOf(m, es[0].sketch), `${count(es, (s) => s.board)} boards`, es, median)).sort(order);
+  return { boards, sketches, median };
+}
+
 // --- page
 
 function renderPage(m, view) {
@@ -777,7 +846,7 @@ function readPresets(search, m) {
 const api = {
   escapeHtml: esc, matches, hl, buildModel, selectTests, badge, issueKey, cardGroups,
   renderSidebar, renderFilterBar, renderHeader, pageTitle, renderRecap, renderTabs, renderIssuesTab,
-  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, renderPage,
+  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, sizeCards, NOISE_BYTES, renderPage,
   readPresets, selectEntry, sameControl,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
