@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-config PINCTRL
-	select PINCTRL_NON_STATIC
+# Before Kconfig.zephyr, so that its defaults take precedence
+rsource "Kconfig.defconfig"
 
 source "Kconfig.zephyr"
 

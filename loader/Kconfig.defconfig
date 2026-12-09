@@ -1,0 +1,12 @@
+#
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Settings of Zephyr options for the loader. Sourced before Kconfig.zephyr:
+# kconfiglib applies defaults in the order it reads them, so these take
+# precedence over Zephyr's own.
+
+config PINCTRL
+	select PINCTRL_NON_STATIC
