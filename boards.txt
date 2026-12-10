@@ -14,6 +14,10 @@
 # - swd_flash.image         (only on boards with a bootloader image)
 # - swd_flash.pattern       (only on boards with a bootloader image)
 # - iap_flash.pattern       (only on boards with a bootloader image)
+# - build.zsk_args.squash   (only with a squashed loader+sketch image)
+# - build.squash.erase_size (only with a squashed loader+sketch image)
+# - build.squash.header_size (only with a squashed loader+sketch image)
+# - build.squash.slot_size  (only with a squashed loader+sketch image)
 # - build.architecture
 # - build.float-abi
 # - build.fpu

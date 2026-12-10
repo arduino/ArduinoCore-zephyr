@@ -282,6 +282,25 @@ if [ -f firmwares/${variant}/bootloader.hex ] && [ ! -f firmwares/${variant}/bur
 	exit 1
 fi
 
+get_value_from_text_file() {
+	local file=$1
+	local field=$2
+
+	grep -E "\<${field//./\\./}\>\s*=" $file | tail -n 1 | cut -d '=' -f 2- | tr -d '); '
+}
+
+# With a squashed loader+sketch image (CONFIG_USE_LOADER_AND_BINARY_SQUASHED) the
+# sketch follows the loader in the MCUboot slot0 image, so its position and size
+# depend on the loader size: the loader exports the layout of slot0 and the
+# sketch position is derived from it below
+SQUASHED=0
+sketch_provides=("*sketch_base_addr=_sketch_start" "*sketch_max_size=_sketch_max_size")
+if grep -qs '^CONFIG_USE_LOADER_AND_BINARY_SQUASHED=y' firmwares/${variant}/loader.config; then
+	SQUASHED=1
+	sketch_provides=("*squash_slot_addr=_squash_slot_addr" "*squash_slot_size=_squash_slot_size"
+	                 "*squash_erase_size=_squash_erase_size")
+fi
+
 # Generate the provides.ld file for linked builds
 echo "Generating exported symbol scripts"
 if [ -f "${LOADER_DIR}/zephyr/zephyr.exe" ] ; then
@@ -296,8 +315,7 @@ extra/gen_provides.py "${LOADER_ELF}" -L > ${VARIANT_DIR}/syms-dynamic.ld
 extra/gen_provides.py "${LOADER_ELF}" -LF \
 	"+kheap_llext_heap" \
 	"+kheap__system_heap" \
-	"*sketch_base_addr=_sketch_start" \
-	"*sketch_max_size=_sketch_max_size" \
+	"${sketch_provides[@]}" \
 	"*loader_base_addr=_loader_start" \
 	"*loader_max_size=_loader_max_size" \
 	"malloc=__wrap_malloc" \
@@ -306,14 +324,53 @@ extra/gen_provides.py "${LOADER_ELF}" -LF \
 	"calloc=__wrap_calloc" \
 	"random=__wrap_random" > ${VARIANT_DIR}/syms-static.ld
 
+if [ $SQUASHED -eq 1 ]; then
+	squash_slot_addr=$(get_value_from_text_file ${VARIANT_DIR}/syms-static.ld '_squash_slot_addr')
+	squash_slot_size=$(get_value_from_text_file ${VARIANT_DIR}/syms-static.ld '_squash_slot_size')
+	SQUASH_ERASE_SIZE=$(get_value_from_text_file ${VARIANT_DIR}/syms-static.ld '_squash_erase_size')
+	if [ -z "${SQUASH_ERASE_SIZE}" ] || [ $(( SQUASH_ERASE_SIZE )) -eq 0 ]; then
+		log_msg error "No erase-block-size in the flash node of slot0_partition of '${variant}'" >&2
+		exit 1
+	fi
+
+	# the squash step of the sketch build needs the MCUboot header reserved by
+	# the loader image, and the maximum size of the signed image: the slot
+	# without the MCUboot update footer, if the loader has it in its configuration
+	SQUASH_HEADER_SIZE=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_ROM_START_OFFSET')
+	if [ -z "${SQUASH_HEADER_SIZE}" ] || [ $(( SQUASH_HEADER_SIZE )) -lt 48 ]; then
+		log_msg error "The loader of '${variant}' does not reserve a MCUboot header (CONFIG_ROM_START_OFFSET)" >&2
+		exit 1
+	fi
+	squash_footer_size=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE')
+	SQUASH_MAX_SIZE=$(( squash_slot_size - ${squash_footer_size:-0} ))
+
+	# in swap-using-offset mode MCUboot expects the update one sector into the
+	# secondary slot, while its USB DFU writes from the start of the slot: the
+	# sketch build also writes a .signed.dfu copy of the image, after one erased
+	# sector (slot1 is on the same flash as slot0)
+	SQUASH_DFU_OFFSET=0
+	if grep -qs '^CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET=y' firmwares/${variant}/loader.config; then
+		SQUASH_DFU_OFFSET=$(( SQUASH_ERASE_SIZE ))
+	fi
+
+	# the sketch is placed right after the loader, and the signed image (loader,
+	# sketch and the TLVs appended by the signature, up to 512 bytes) must fit in
+	# SQUASH_MAX_SIZE; without an update footer, keep MCUboot's trailer erase
+	# block at the end of the slot free
+	loader_size=$(wc -c < firmwares/${variant}/loader.bin)
+	squash_tlv_max=512
+	squash_trailer=$(( ${squash_footer_size:-0} > 0 ? 0 : SQUASH_ERASE_SIZE ))
+	sketch_max_size=$(( SQUASH_MAX_SIZE - squash_trailer - loader_size - squash_tlv_max ))
+	if [ $sketch_max_size -le 0 ]; then
+		log_msg error "The loader does not leave space for a sketch in slot0 of '${variant}'" >&2
+		exit 1
+	fi
+	sed -i -e '/_squash_/d' ${VARIANT_DIR}/syms-static.ld
+	printf 'PROVIDE(_sketch_start = 0x%X);\nPROVIDE(_sketch_max_size = 0x%X);\n' \
+		$(( squash_slot_addr + loader_size )) ${sketch_max_size} >> ${VARIANT_DIR}/syms-static.ld
+fi
+
 cmake -P extra/gen_arduino_files.cmake $variant
-
-get_value_from_text_file() {
-	local file=$1
-	local field=$2
-
-	grep -E "\<${field//./\\./}\>\s*=" $file | tail -n 1 | cut -d '=' -f 2- | tr -d '); '
-}
 
 get_board_field() {
 	local field=$1
@@ -429,6 +486,31 @@ if [ ! -z "$board" ]; then
 	# the key to sign the sketches with, under MCUboot
 	if [ -n "${KEY_FILE_NAME}" ]; then
 		update_local_field "build.signing_key" "{runtime.platform.path}/firmwares/{build.variant}/${KEY_FILE_NAME}"
+	fi
+
+	# the squash step of the sketch build, for squashed loader+sketch images
+	# (the pattern is defined in platform.txt)
+	if [ $SQUASHED -eq 1 ]; then
+		update_local_field "build.zsk_args.squash" "{tools.patterns.zsk_squash_args}"
+		update_local_field "build.squash.erase_size" "$SQUASH_ERASE_SIZE"
+		update_local_field "build.squash.header_size" "$SQUASH_HEADER_SIZE"
+		update_local_field "build.squash.slot_size" "$SQUASH_MAX_SIZE"
+		update_local_field "build.squash.dfu_offset" "$SQUASH_DFU_OFFSET"
+		# MCUboot image version (major.minor.revision.build) of the squashed
+		# image, as Zephyr signs the loader alone: from loader/VERSION
+		squash_image_version=$(awk -F' *= *' '
+			$1 == "VERSION_MAJOR" { ma = $2 } $1 == "VERSION_MINOR" { mi = $2 }
+			$1 == "PATCHLEVEL" { pl = $2 } $1 == "VERSION_TWEAK" { tw = $2 }
+			END { printf "%d.%d.%d.%d", ma, mi, pl, tw }' loader/VERSION)
+		update_local_field "build.squash.image_version" "$squash_image_version"
+	elif grep -qs "^${board}\.build\.zsk_args\.squash=." boards.local.txt; then
+		# no longer squashed: clear the leftovers of a previous build
+		update_local_field "build.zsk_args.squash" ""
+		update_local_field "build.squash.erase_size" ""
+		update_local_field "build.squash.header_size" ""
+		update_local_field "build.squash.slot_size" ""
+		update_local_field "build.squash.dfu_offset" ""
+		update_local_field "build.squash.image_version" ""
 	fi
 
 	# maximum sketch size: size of sketch partition, decimal (exact limit)
