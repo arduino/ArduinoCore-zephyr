@@ -20,6 +20,7 @@ static void count_wakeup(void) {
 static void sleep_in_isr(struct k_timer *) {
 	isr_sleep_in_isr = k_is_in_isr();
 	api.system.sleep.cpu(1000);
+	api.system.sleep.all(1000);
 	isr_sleep_done = true;
 }
 
@@ -93,6 +94,9 @@ TEST(RakSleep, wakeup_callback_runs_once_per_sleep) {
 
 	api.system.sleep.cpu(0);
 	LONGS_EQUAL(1, wakeup_count);
+
+	api.system.sleep.all(1);
+	LONGS_EQUAL(2, wakeup_count);
 }
 
 #endif /* CONFIG_RAK_RUI_API */

@@ -52,19 +52,23 @@ void rak::RAKSleep::lora(unsigned long) {
 }
 
 void rak::RAKSleep::all(int ms_time) {
-	cpu(ms_time);
+	all((uint32_t)ms_time);
 }
 
 void rak::RAKSleep::all(uint32_t ms_time) {
-	cpu(ms_time);
+	if (ms_time == 0) {
+		return;
+	}
+
+	rak_sleep_all(ms_time);
 }
 
 void rak::RAKSleep::all(unsigned long ms_time) {
-	cpu(ms_time);
+	all((uint32_t)ms_time);
 }
 
 void rak::RAKSleep::all() {
-	cpu();
+	rak_sleep_all(-1);
 }
 
 void rak::RAKSleep::setup(RUI_WAKEUP_TRIGGER_MODE mode, uint32_t pin) {

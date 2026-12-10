@@ -31,6 +31,17 @@ typedef void (*rak_sleep_callback_t)(void);
 void rak_sleep(int64_t ms);
 
 /**
+ * @brief Same as rak_sleep(), and suspends the peripherals while it waits.
+ *
+ * The peripherals are the "zephyr,user" serials, i2cs, spis, io-channels and
+ * pwms (the sketch's Serial1, Serial2..., Wire..., SPI..., the ADC and the
+ * analogWrite() PWMs).
+ *
+ * @param ms Duration in milliseconds; negative waits for the wakeup pin only.
+ */
+void rak_sleep_all(int64_t ms);
+
+/**
  * @brief Makes @p pin the only pin that ends rak_sleep() early.
  *
  * The pin becomes an input, pulled down for @p rising, up otherwise.

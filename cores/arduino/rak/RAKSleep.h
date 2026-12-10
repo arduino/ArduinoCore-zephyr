@@ -107,29 +107,33 @@ public:
 	void lora(unsigned long ms_time);
 
 	/**
-	 * @brief Same as cpu(int): the LoRaWAN stack already puts the radio to
-	 *        sleep when it is idle.
+	 * @brief Same as cpu(int), and also suspends the peripherals.
+	 *
+	 * Serial1, Serial2..., Wire, SPI, the ADC and the PWM are suspended
+	 * while the device sleeps.
+	 * The radio needs nothing: the LoRa Basics Modem radio planner already
+	 * puts it to sleep after every job.
 	 *
 	 * @param ms_time Duration; 0 returns at once.
 	 */
 	void all(int ms_time);
 
 	/**
-	 * @brief Same as cpu(uint32_t).
+	 * @brief Same as all(int).
 	 *
 	 * @param ms_time Duration; 0 returns at once.
 	 */
 	void all(uint32_t ms_time);
 
 	/**
-	 * @brief Same as cpu(unsigned long).
+	 * @brief Same as all(int).
 	 *
 	 * @param ms_time Duration; 0 returns at once.
 	 */
 	void all(unsigned long ms_time);
 
 	/**
-	 * @brief Same as cpu().
+	 * @brief Same as cpu() and suspends the peripherals like all(int).
 	 */
 	void all();
 
