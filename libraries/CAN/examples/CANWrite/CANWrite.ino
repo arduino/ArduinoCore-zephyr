@@ -57,7 +57,6 @@ void loop() {
     Serial.print("CAN.write(...) failed with error code ");
     Serial.println(rc);
     digitalWrite(LED_BUILTIN, HIGH);
-    for (;;) {}
   }
 
   if (msg_cnt < 0xFE)
