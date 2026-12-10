@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-config PINCTRL
-	select PINCTRL_NON_STATIC
+# Before Kconfig.zephyr, so that its defaults take precedence
+rsource "Kconfig.defconfig"
 
 source "Kconfig.zephyr"
 
@@ -45,6 +45,18 @@ config WATCHDOG_KEEPALIVE_MS
 	help
 	  Set by sysbuild to SB_CONFIG_BOOT_WATCHDOG_TIMEOUT_MS, the timeout
 	  MCUboot installs, so the loader feeds it in time; 0: no watchdog.
+
+config USE_NETWORK_LED_TRACKER
+	bool "Blink LEDs on network activity"
+	depends on NETWORKING && (NET_L2_ETHERNET || WIFI)
+	select NET_STATISTICS
+	select NET_STATISTICS_USER_API
+	help
+	  Polls the statistics of the Ethernet and Wi-Fi interfaces and lights
+	  one LED per interface type while it sends or receives data. An
+	  interface type is tracked when the core is built with it and the
+	  board has its LED: the led-ethernet alias with NET_L2_ETHERNET, the
+	  led-wifi alias with WIFI. At least one of them is needed.
 
 rsource "ota/Kconfig"
 rsource "Kconfig.arduino_iotcloud"
