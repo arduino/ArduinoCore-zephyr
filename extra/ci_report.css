@@ -87,10 +87,14 @@ button { font: inherit; color: inherit; }
 #filterbar .lbl { font-weight: 700; color: var(--accent); }
 .fchip {
   background: var(--bg); border: 1px solid var(--selb); border-radius: 12px; padding: 1px 4px 1px 8px;
-  max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto;
+  display: inline-flex; align-items: center; gap: 4px; min-width: 10ch; flex: 0 1 auto;
 }
+/* only the text is cut, never the button that removes the chip */
+.fchip .ftxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fchip button { flex: none; }
 .fchip b { color: var(--accent); font-weight: 600; }
 .fchip button, #filterbar .clr { border: 0; background: none; cursor: pointer; color: var(--link); font-weight: 600; }
+#filterbar .clr { white-space: nowrap; flex: none; }
 #filterbar .cnt { margin-left: auto; font-weight: 600; white-space: nowrap; }
 #tabs {
   position: sticky; top: 36px; z-index: 2; background: var(--bg); display: flex; flex-wrap: wrap; gap: 2px;

@@ -365,7 +365,7 @@ function renderLegend(m) {
 
 function renderFilterBar(m, view) {
   const chips = [];
-  const chip = (what, text, clear) => chips.push(`<span class='fchip' title='${esc(text.replace(/^"|"$/g, ''))}'><b>${what}:</b> ${esc(text)} <button data-clear='${clear}' title='remove'>×</button></span>`);
+  const chip = (what, text, clear) => chips.push(`<span class='fchip' title='${esc(text.replace(/^"|"$/g, ''))}' style='flex-shrink: ${(what.length + text.length) ** 2}'><span class='ftxt'><b>${what}:</b> ${esc(text)}</span> <button data-clear='${clear}' title='remove'>×</button></span>`);
   if (view.boards && view.boards.kind !== 'all') chip(view.boards.kind === 'soc' ? 'SoC' : 'Boards', selectionLabel(m, view.boards), 'boards');
   if (view.tests && view.tests.kind !== 'all') chip('Tests', selectionLabel(m, view.tests), 'tests');
   if (view.filter) chip('Text', `"${view.filter}"`, 'filter');
