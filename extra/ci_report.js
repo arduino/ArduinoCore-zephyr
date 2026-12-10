@@ -35,6 +35,15 @@ function buildModel(p) {
 
   // native_sim last (its data is appended to the core artifacts)
   const artifacts = [...boardsByArtifact.keys()].sort((a, b) => (a === 'native_sim') - (b === 'native_sim'));
+  // native_sim is shown collapsed, unless its tests failed (or only their
+  // run did) or there is nothing else to show
+  // packages whose boards were all skipped (nothing tested, each board says
+  // why) are shown collapsed
+  const notTested = new Set(artifacts.filter((a) => a !== 'native_sim'
+    && p.tests.some((t) => t.artifact === a)
+    && p.tests.filter((t) => t.artifact === a).every((t) => t.name === 'CI test' && t.status === byName.SKIP)));
+  const simOpen = p.tests.some((t) => t.artifact === 'native_sim' && (!statuses.get(t.status)?.passed || t.run_success === false))
+    || (artifacts.length === 1 && artifacts[0] === 'native_sim');
 
   // test groups (library or examples group, '' for the CI entries) and their sketches
   const groups = new Map();
@@ -71,8 +80,9 @@ function buildModel(p) {
   return {
     p, statuses, S: byName,
     artifacts,
-    // page of the native_sim tests only (see test_native_sim.yml)
-    nativeOnly: p.run.artifacts.length === 1 && p.run.artifacts[0] === 'native_sim',
+    simOpen,
+    // whether the boards of an artifact are shown by default (see recapOpen)
+    openByDefault: (a) => (a === 'native_sim' ? simOpen : !notTested.has(a)),
     boardsByArtifact,
     groups: new Map([...groups].sort(([a], [b]) => a.localeCompare(b))),
     socs: new Map([...socs].sort(([a], [b]) => a.localeCompare(b))),
@@ -295,7 +305,7 @@ function renderSidebar(m, view) {
   // unless only native_sim boards are selected)
   const simBoards = new Set(m.boardsByArtifact.get('native_sim') ?? []);
   const selBoards = selectionBoards(m, view.boards ?? { kind: 'all' });
-  const simOnly = m.nativeOnly || (selBoards?.length > 0 && selBoards.every((b) => simBoards.has(b)));
+  const simOnly = selBoards?.length > 0 && selBoards.every((b) => simBoards.has(b));
   const forTests = selectTests(m, view, { tests: false }).map((t) => (!simOnly && t.artifact === 'native_sim'
     && t.status === m.S.EXPECTED_ERROR ? { ...t, status: m.S.PASS } : t));
   const hit = (tests, boards = []) => !filter || tests.some((t) => matches(testText(m, t), filter))
@@ -316,7 +326,7 @@ function renderSidebar(m, view) {
     const list = m.boardsByArtifact.get(a);
     const tests = forBoards.filter((t) => t.artifact === a);
     const key = `artifact:${a}`;
-    const open = expanded(key, a !== 'native_sim' || m.nativeOnly);
+    const open = expanded(key, m.openByDefault(a));
     boards.push(boardEntry('artifact', a, a, tests, list, toggleBtn(key, open)));
     if (!open) continue;
     for (const b of list) {
@@ -365,7 +375,7 @@ function renderLegend(m) {
 
 function renderFilterBar(m, view) {
   const chips = [];
-  const chip = (what, text, clear) => chips.push(`<span class='fchip' title='${esc(text.replace(/^"|"$/g, ''))}'><b>${what}:</b> ${esc(text)} <button data-clear='${clear}' title='remove'>×</button></span>`);
+  const chip = (what, text, clear) => chips.push(`<span class='fchip' title='${esc(text.replace(/^"|"$/g, ''))}' style='flex-shrink: ${(what.length + text.length) ** 2}'><span class='ftxt'><b>${what}:</b> ${esc(text)}</span> <button data-clear='${clear}' title='remove'>×</button></span>`);
   if (view.boards && view.boards.kind !== 'all') chip(view.boards.kind === 'soc' ? 'SoC' : 'Boards', selectionLabel(m, view.boards), 'boards');
   if (view.tests && view.tests.kind !== 'all') chip('Tests', selectionLabel(m, view.tests), 'tests');
   if (view.filter) chip('Text', `"${view.filter}"`, 'filter');
@@ -403,16 +413,36 @@ function renderHeader(m) {
   const p = m.p;
   const run = p.run.ci_run_passed ? `PASSED ${m.status(m.S.PASS).test_icon}` : `FAILED ${m.status(m.S.ERROR).test_icon}`;
   const ns = p.native_sim.present ? '' : `${m.status(m.S.FAILURE).test_icon} native_sim: not built`;
+  // the package index of a pull request, to test its cores from the Board Manager
+  const index = p.package_index ? `Board Manager URL: ${link(p.package_index, `<code>${esc(p.package_index)}</code>`)}` : '';
   // the workflow run is linked from its number, if known
-  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns].filter(Boolean);
-  return `<header><h1>${m.nativeOnly ? 'native_sim ' : ''}CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
+  const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns, index,
+    p.ci_builds ? link(p.ci_builds, 'ci-builds ↗') : ''].filter(Boolean);
+  return `<header><h1>CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
     + `${notes.length ? `<div class='note'>${notes.join(' · ')}</div>` : ''}</header>`;
 }
 
-const pageTitle = (m) => `${m.nativeOnly ? 'native_sim ' : ''}CI report: ${m.p.run.ci_run_passed ? 'PASSED' : 'FAILED'}`;
+// '#<pr> PASSED at <sha> (<title>) on <date>', or the branch instead of the
+// pull request ('main PASSED ...'); the parts not in the run information
+// are left out
+function pageTitle(m) {
+  const info = m.p.info ?? {};
+  return [info.pr_number ? `#${info.pr_number}` : info.branch,
+          m.p.run.ci_run_passed ? 'PASSED' : 'FAILED',
+          info.sha && `at ${info.sha.slice(0, 8)}`,
+          info.title && `(${info.title})`,
+          info.date && `on ${info.date}`].filter(Boolean).join(' ');
+}
+
+// placeholder of the tests not run on a board, skipped (see ci_collect_data.py)
+const isSkipped = (m, t) => t.name === 'CI test' && t.status === m.S.SKIP;
 
 function results(m, tests) {
   const S = m.S;
+  // (the placeholders of the boards not tested are not sketches)
+  const real = tests.filter((t) => !isSkipped(m, t));
+  if (tests.length && !real.length) return 'tests not run';
+  tests = real;
   // one outcome per sketch of each board, not per link mode test: a sketch
   // built for both link modes counts once, with its worst status. A sketch
   // that also ran on native_sim counts with its run icon instead of its
@@ -453,20 +483,24 @@ function recapRow(m, view, b, tests) {
     return `<tr data-board='${esc(b)}'>${name}<td>${m.status(S.FAILURE).board_icon}</td><td colspan='3'>Core build failed ${link(l.job_link, 'log')}</td></tr>`;
   }
   const warn = l ? `${m.status(l.status).board_icon} ${l.warnings?.length ? `${m.p.icons.warnings} ${l.warnings.length}` : m.p.icons.no_warnings}` : '–';
+  // a board not tested shows why, not a count
+  const skipped = tests.length && tests.every((t) => isSkipped(m, t))
+    ? `<td>${m.status(S.SKIP).test_icon} <span class='skipmsg'>${esc(tests[0].issues[0] ?? 'tests not run')}</span></td>` : null;
   const worst = tests.length ? m.status(Math.max(...tests.map((t) => t.status))).board_icon : '';
   const ram = l?.meminfo?.RAM;
   const ramCell = ram ? `${bar(ram[0], ram[1])} ${pct(ram[0], ram[1])}` : '–';
-  return `<tr data-board='${esc(b)}'>${name}<td>${warn}</td><td>${worst ? `${worst} ` : ''}${results(m, tests)}</td>`
+  return `<tr data-board='${esc(b)}'>${name}<td>${warn}</td>${skipped ?? `<td>${worst ? `${worst} ` : ''}${results(m, tests)}</td>`}`
     + `<td class='n'>${ramCell}</td><td>${logs.join(' · ')}</td></tr>`;
 }
 
-// whether the boards of an artifact are shown in the recap (native_sim
-// collapsed by default, but on its own page); with a board selection in a
+// whether the boards of an artifact are shown in the recap (collapsed by
+// default: native_sim unless it failed, and the packages not tested at all);
+// with a board selection in a
 // single artifact, there are no artifact headers and all are shown
 function recapOpen(m, view, a) {
   const kind = (view.boards ?? { kind: 'all' }).kind;
   if (kind !== 'all' && kind !== 'soc') return true;
-  const def = a !== 'native_sim' || m.nativeOnly;
+  const def = m.openByDefault(a);
   return view.collapsed?.has(`recap:${a}`) ? !def : def;
 }
 
@@ -491,8 +525,11 @@ function renderRecap(m, view) {
       const key = `recap:${a}`;
       const open = recapOpen(m, view, a);
       const at = tests.filter((t) => boards.includes(t.board));
+      // with the download link of the core package, if known
+      const dl = m.p.downloads?.[a];
       rows.push(`<tr class='art' data-toggle='${esc(key)}'><td colspan='5'><span class='arrow'>${open ? '▾' : '▸'}</span> ${esc(a)}`
-        + ` <span class='count'>(${boards.length} boards)</span> ${results(m, at)}</td></tr>`);
+        + ` <span class='count'>(${boards.length} boards)</span> ${results(m, at)}`
+        + `${dl ? ` <a class='dl' href='${esc(dl.url)}' title='download ${esc(dl.name)}'>⬇ core</a>` : ''}</td></tr>`);
       if (!open) continue;
     }
     for (const b of boards) rows.push(recapRow(m, view, b, tests.filter((t) => t.board === b)));
@@ -502,8 +539,15 @@ function renderRecap(m, view) {
 
 // --- tabs
 
-const TABS = [['issues', 'Test issues'], ['warnings', 'Loader warnings'], ['memory', 'Memory'],
-  ['kconfig', 'Kconfig'], ['sizes', 'Sketch sizes']];
+const TABS = [['issues', 'Test issues'], ['changes', 'Size changes'], ['sizes', 'Sketch sizes'],
+  ['warnings', 'Loader warnings'], ['memory', 'Memory'], ['kconfig', 'Kconfig']];
+
+// tab shown first: the size changes when there is no test issue to look at
+// (and deltas to show), the test issues otherwise
+function defaultTab(m) {
+  const issues = m.p.tests.some((t) => t.status >= m.S.INVALID_EXCEPTION);
+  return !issues && m.p.size_deltas === 'available' ? 'changes' : 'issues';
+}
 
 function renderTabs(m, view) {
   const tab = view.tab ?? 'issues';
@@ -519,7 +563,7 @@ function renderTabs(m, view) {
 
 function renderTab(m, view, tab) {
   const fn = { issues: renderIssuesTab, warnings: renderWarningsTab, memory: renderMemoryTab,
-               kconfig: renderKconfigTab, sizes: renderSizesTab }[tab] ?? renderIssuesTab;
+               kconfig: renderKconfigTab, sizes: renderSizesTab, changes: renderChangesTab }[tab] ?? renderIssuesTab;
   return fn(m, view);
 }
 
@@ -678,18 +722,32 @@ function renderKconfigTab(m, view) {
   return tools + (table(['Option', ...boards.map((b) => code(m.label(b)))], rows, 'kconfig') || EMPTY);
 }
 
-function renderSizesTab(m, view) {
+// label of a sketch of the sizes: the one of its tests, if it has any
+function sketchLabelOf(m, sketch) {
+  const t = m.p.tests.find((x) => sketchKey(x.sketch) === sketchKey(sketch));
+  return t ? m.sketchLabel(t) : sketch;
+}
+
+// sizes of the selected boards and sketches (sidebar) that match the filter
+// (not only of the boards that ran tests of the sketches: sizes do not
+// depend on the tests)
+function sizeRows(m, view) {
   const f = view.filter ?? '';
-  const deltas = m.p.size_deltas;
-  const boards = new Set(selectedBoards(m, view));
+  const picked = selectionBoards(m, view.boards);
+  const boards = picked && new Set(picked);
   const sel = view.tests ?? { kind: 'all' };
   const sketches = sel.kind === 'group' ? new Set(m.groups.get(sel.id) ?? []) : sel.kind === 'sketch' ? new Set([sel.id]) : null;
-  const labelOf = (sketch) => { const t = m.p.tests.find((x) => sketchKey(x.sketch) === sketchKey(sketch)); return t ? m.sketchLabel(t) : sketch; };
+  return m.p.sizes.filter((s) => (!boards || boards.has(s.board)) && (!sketches || sketches.has(sketchKey(s.sketch))))
+    .filter((s) => matches([s.sketch, sketchLabelOf(m, s.sketch), m.label(s.board), s.board, s.link_mode].join('\n'), f));
+}
+
+function renderSizesTab(m, view) {
+  const deltas = m.p.size_deltas;
+  const labelOf = (sketch) => sketchLabelOf(m, sketch);
   const num = (v) => (isNum(v) ? String(v) : '–');
   const delta = (d) => (deltas !== 'available' ? '' : isNum(d) && d !== 0 ? `<td class='n ${d > 0 ? 'up' : 'dn'}'>${signed(d)}</td>` : `<td class='n'>${isNum(d) ? 0 : ''}</td>`);
   const fmt = (v) => `<td class='n'>${num(v?.used)}</td><td class='n'>${pct(v?.used, v?.max)}</td>${delta(v?.delta)}`;
-  const rows = m.p.sizes.filter((s) => boards.has(s.board) && (!sketches || sketches.has(sketchKey(s.sketch))))
-    .filter((s) => matches([s.sketch, labelOf(s.sketch), m.label(s.board), s.board, s.link_mode].join('\n'), f))
+  const rows = sizeRows(m, view)
     .sort((a, b) => labelOf(a.sketch).localeCompare(labelOf(b.sketch)) || m.label(a.board).localeCompare(m.label(b.board))
       || a.link_mode.localeCompare(b.link_mode))
     .map((s) => `<tr><td title='${esc(s.sketch)}'>${code(labelOf(s.sketch))}</td>${boardCell(m, s.board)}<td>${esc(s.link_mode)}</td>${fmt(s.flash)}${fmt(s.ram)}</tr>`);
@@ -697,6 +755,133 @@ function renderSizesTab(m, view) {
   const d = deltas === 'available' ? ['Δ'] : [];
   return (deltas === 'unavailable' ? note('no delta (base reports unavailable)') : '')
     + table(['Sketch', 'Board', 'Link mode', 'Flash', '%', ...d, 'RAM', '%', ...d], rows);
+}
+
+// --- size change cards
+
+// size changes up to this many bytes are noise (build to build churn)
+const NOISE_BYTES = 64;
+const SIZE_REGIONS = ['flash', 'ram'];
+
+// Card of a group of sizes: per region, the biggest change (largest in
+// absolute value, sign kept) and its percent of the region, the biggest
+// growth and the biggest shrink (so a growth is not hidden by a bigger
+// shrink), how many values are above the noise floor around the median of
+// the region (a shared bias is noise), and how many have no base (left out,
+// never counted as 0)
+function sizeCard(kind, id, label, sub, entries, median) {
+  const regions = {};
+  for (const r of SIZE_REGIONS) {
+    const valid = entries.filter((e) => isNum(e[r]?.delta));
+    const biggest = valid.reduce((a, e) => (a === null || Math.abs(e[r].delta) > Math.abs(a[r].delta) ? e : a), null);
+    const max = biggest?.[r].max;
+    const deltas = valid.map((e) => e[r].delta);
+    regions[r] = {
+      biggest: biggest ? biggest[r].delta : null,
+      growth: Math.max(0, ...deltas) || null,
+      shrink: Math.min(0, ...deltas) || null,
+      pct: biggest && isNum(max) && max > 0 ? 100 * biggest[r].delta / max : null,
+      over: deltas.filter((d) => Math.abs(d - median[r]) > NOISE_BYTES).length,
+      total: valid.length,
+      missing: entries.length - valid.length,
+    };
+  }
+  const biggests = SIZE_REGIONS.filter((r) => regions[r].total).map((r) => Math.abs(regions[r].biggest));
+  return { kind, id, label, sub, regions, rank: Math.max(0, ...biggests),
+           noise: SIZE_REGIONS.every((r) => regions[r].total && regions[r].over === 0) };
+}
+
+// the median change of each region needs this many values: with fewer it is
+// the data itself (a lone card would be hidden as the typical one), 0 is used
+const MEDIAN_MIN_VALUES = 8;
+
+function medianChanges(rows) {
+  const median = {};
+  for (const r of SIZE_REGIONS) {
+    const v = rows.map((e) => e[r]?.delta).filter(isNum).sort((a, b) => a - b);
+    median[r] = v.length < MEDIAN_MIN_VALUES ? 0 : Math.round((v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2);
+  }
+  return median;
+}
+
+// board cards and sketch cards of the sizes of the selection, biggest first
+function sizeCards(m, view) {
+  const rows = sizeRows(m, view);
+  const median = medianChanges(rows);
+  const group = (keyOf) => {
+    const groups = new Map();
+    for (const s of rows) {
+      const k = keyOf(s);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(s);
+    }
+    return groups;
+  };
+  const order = (a, b) => b.rank - a.rank || a.label.localeCompare(b.label);
+  const count = (entries, field) => new Set(entries.map((s) => field(s))).size;
+  const boards = [...group((s) => s.board)].map(([b, es]) =>
+    sizeCard('board', b, m.label(b), `${count(es, (s) => sketchKey(s.sketch))} sketches`, es, median)).sort(order);
+  const sketches = [...group((s) => sketchKey(s.sketch))].map(([k, es]) =>
+    sizeCard('sketch', k, sketchLabelOf(m, es[0].sketch), `${count(es, (s) => s.board)} boards`, es, median)).sort(order);
+  return { boards, sketches, median };
+}
+
+// diverging bar of a region: the biggest shrink on the left of the axis, the
+// biggest growth on the right, log-scaled to the largest change of the
+// region (a big outlier must not flatten the small changes); noise is dimmed
+function deltaBar(g, maxAbs) {
+  const side = (d) => {
+    if (!isNum(d) || d === 0) return '';
+    const w = Math.max(1, Math.round(50 * Math.log1p(Math.abs(d)) / Math.log1p(maxAbs)));
+    return `<i class='${d > 0 ? 'up' : 'dn'}${Math.abs(d) <= NOISE_BYTES ? ' noise' : ''}' style='width:${w}%'></i>`;
+  };
+  return `<span class='dv'>${side(g.shrink)}${side(g.growth)}</span>`;
+}
+
+function renderChangesTab(m, view) {
+  if (m.p.size_deltas === 'unavailable') return note('no delta (base reports unavailable)');
+  const { boards, sketches, median } = sizeCards(m, view);
+  if (m.p.size_deltas !== 'available' || !boards.length) return EMPTY;
+  const maxAbs = Object.fromEntries(SIZE_REGIONS.map((r) =>
+    [r, Math.max(1, ...[...boards, ...sketches].map((c) => Math.abs(c.regions[r].biggest ?? 0)))]));
+  const line = (c, r, name) => {
+    const g = c.regions[r];
+    const cap = g.total
+      ? [g.pct === null ? '' : `${g.pct > 0 ? '+' : ''}${g.pct.toFixed(3)}%`, `${g.over}/${g.total} above ±${NOISE_BYTES}`,
+         g.missing ? `+${g.missing} n/a` : ''].filter(Boolean).join(' · ')
+      : `${g.missing} without base`;
+    // (both sides when the region has a growth and a shrink)
+    const both = g.growth !== null && g.shrink !== null;
+    const v = !g.total ? "<span class='v'>n/a</span>"
+      : both ? `<span class='v'>${signed(g.growth)} / ${signed(g.shrink)}</span>`
+        : `<span class='v ${g.biggest > 0 ? 'up' : g.biggest < 0 ? 'dn' : ''}'>${signed(g.biggest)}</span>`;
+    return `<div class='ln'><span class='k'>${name}</span>${deltaBar(g, maxAbs[r])}${v}<span class='cap'>${cap}</span></div>`;
+  };
+  const card2 = (c) => `<button class='card2${c.noise ? ' noise' : ''}' data-sel='${c.kind === 'board' ? 'boards' : 'tests'}' data-kind='${c.kind}'`
+    + ` data-id='${esc(c.id)}' data-then='sizes'><b>${esc(c.label)}</b> <span class='cap'>${esc(c.sub)}</span>`
+    + `${line(c, 'flash', 'Flash')}${line(c, 'ram', 'RAM')}</button>`;
+  // the median change, in the titles of the lists (when it is not 0), bold,
+  // red or green when over the noise threshold
+  const biased = SIZE_REGIONS.some((r) => median[r] !== 0);
+  const med = (r) => `<b${Math.abs(median[r]) > NOISE_BYTES ? ` class='${median[r] > 0 ? 'up' : 'dn'}'` : ''}>${signed(median[r])}</b>`;
+  const medianText = biased ? ` <span class='cap'>median Flash ${med('flash')} · RAM ${med('ram')}</span>` : '';
+  // the median change of the hidden cards, colored by its sign like the
+  // values of the cards
+  const medianValue = (r) => (median[r] === 0 ? '0'
+    : `<span class='${median[r] > 0 ? 'up' : 'dn'}'>${signed(median[r])}</span>`);
+  // a list: the median and the checkbox that shows its noise cards in its
+  // title line, one grayed card for the noise cards that shows them too
+  const list = (id, title, cards, noun, plural) => {
+    const noise = cards.filter((c) => c.noise);
+    const open = view.noise?.has(id);
+    const shown = [...cards.filter((c) => !c.noise), ...(open ? noise : [])];
+    const hidden = open || !noise.length ? ''
+      : `<button class='card2 gray' data-noise='${id}'><b>${noise.length} ${noise.length === 1 ? noun : plural}</b>`
+        + ` <span class='cap'>with Flash: ${medianValue('flash')} · RAM: ${medianValue('ram')} (±${NOISE_BYTES}) · click to show</span></button>`;
+    const check = noise.length ? `<label class='noisebox'><input type='checkbox' data-noise='${id}'${open ? ' checked' : ''}> show noise (${noise.length})</label>` : '';
+    return `<h4>${title}${medianText}${check}</h4><div class='cards'>${shown.map(card2).join('')}${hidden}</div>`;
+  };
+  return list('boards', 'Boards', boards, 'board', 'boards') + list('sketches', 'Sketches', sketches, 'sketch', 'sketches');
 }
 
 // --- page
@@ -714,17 +899,17 @@ const renderMain = (m, view) => renderFilterBar(m, view) + `<div class='pagehead
 
 // whether two elements are the same control (data attributes), to focus it
 // again after a render
-const CONTROL_KEYS = ['sel', 'kind', 'id', 'tab', 'toggle', 'clear', 'memall', 'kcset', 'themeToggle', 'copy'];
+const CONTROL_KEYS = ['sel', 'kind', 'id', 'tab', 'toggle', 'clear', 'memall', 'kcset', 'noise', 'then', 'themeToggle', 'copy'];
 const sameControl = (a, b) => CONTROL_KEYS.some((k) => a[k] !== undefined) && CONTROL_KEYS.every((k) => a[k] === b[k]);
 
 // view presets from the URL query (direct links to the page: GitHub drops
 // the query on the artifact link); unknown ids are ignored
 // selection of a sidebar entry: the board (artifact, board, SoC) and the
 // test selections are exclusive; clicking the selected entry, or All,
-// goes back to all
-function selectEntry(view, side, kind, id) {
+// goes back to all (not with toggle: false, for the cards of the sizes)
+function selectEntry(view, side, kind, id, { toggle = true } = {}) {
   const cur = view[side] ?? { kind: 'all' };
-  const sel = kind === 'all' || (cur.kind === kind && cur.id === id) ? { kind: 'all' } : { kind, id };
+  const sel = kind === 'all' || (toggle && cur.kind === kind && cur.id === id) ? { kind: 'all' } : { kind, id };
   return { boards: { kind: 'all' }, tests: { kind: 'all' }, [side]: sel };
 }
 
@@ -747,7 +932,7 @@ function readPresets(search, m) {
 const api = {
   escapeHtml: esc, matches, hl, buildModel, selectTests, badge, issueKey, cardGroups,
   renderSidebar, renderFilterBar, renderHeader, pageTitle, renderRecap, renderTabs, renderIssuesTab,
-  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, renderPage,
+  renderWarningsTab, renderMemoryTab, memoryCsv, renderKconfigTab, renderSizesTab, defaultTab, sizeCards, renderChangesTab, NOISE_BYTES, renderPage,
   readPresets, selectEntry, sameControl,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -763,8 +948,8 @@ async function decode(text) {
 
 function start(p) {
   const m = buildModel(p);
-  const view = { filter: '', boards: { kind: 'all' }, tests: { kind: 'all' }, tab: 'issues',
-                 open: new Set(), collapsed: new Set(), ...readPresets(location.search, m),
+  const view = { filter: '', boards: { kind: 'all' }, tests: { kind: 'all' }, tab: defaultTab(m),
+                 open: new Set(), collapsed: new Set(), noise: new Set(), ...readPresets(location.search, m),
                  theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' };
   const app = document.getElementById('app');
   document.title = pageTitle(m);
@@ -827,11 +1012,11 @@ function start(p) {
   window.addEventListener('scroll', pinHeaders, { passive: true });
   window.addEventListener('resize', () => { fitRecap(); pinHeaders(); });
 
-  const select = (side, kind, id) => Object.assign(view, selectEntry(view, side, kind, id));
+  const select = (side, kind, id, toggle = true) => Object.assign(view, selectEntry(view, side, kind, id, { toggle }));
 
   let timer; // debounce of the filter box
   app.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-sel], [data-clear], [data-toggle], [data-tab], [data-memall], [data-kcset], [data-theme-toggle], [data-copy], summary, tr[data-board]');
+    const el = e.target.closest('[data-sel], [data-clear], [data-toggle], [data-tab], [data-memall], [data-noise], [data-kcset], [data-theme-toggle], [data-copy], summary, tr[data-board]');
     if (!el) return;
     if (el.dataset.copy === 'memory') {
       // no render: only the button text changes
@@ -851,6 +1036,9 @@ function start(p) {
       e.preventDefault();
     } else if (el.dataset.memall !== undefined) {
       view.memAll = !view.memAll;
+    } else if (el.dataset.noise !== undefined) {
+      // (the noise cards of a list: boards or sketches)
+      if (view.noise.has(el.dataset.noise)) view.noise.delete(el.dataset.noise); else view.noise.add(el.dataset.noise);
     } else if (el.dataset.kcset) {
       view.kconfigSet = el.dataset.kcset;
     } else if (el.dataset.themeToggle !== undefined) {
@@ -859,10 +1047,13 @@ function start(p) {
       document.documentElement.dataset.theme = view.theme;
       try { localStorage.setItem('arduino-ci-report:theme', view.theme); } catch (err) { /* not saved */ }
     } else if (el.dataset.toggle !== undefined) {
+      if (e.target.closest('a')) return; // download links
       const key = el.dataset.toggle;
       if (view.collapsed.has(key)) view.collapsed.delete(key); else view.collapsed.add(key);
     } else if (el.dataset.sel) {
-      select(el.dataset.sel, el.dataset.kind, el.dataset.id);
+      // (the cards of the size changes always select, and open the sizes of their selection)
+      select(el.dataset.sel, el.dataset.kind, el.dataset.id, !el.dataset.then);
+      if (el.dataset.then) view.tab = el.dataset.then;
     } else if (el.dataset.clear) {
       const c = el.dataset.clear;
       if (c === 'boards' || c === 'all') view.boards = { kind: 'all' };

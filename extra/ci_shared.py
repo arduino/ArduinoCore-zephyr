@@ -184,11 +184,12 @@ class TestEntry:
         return cls(artifact, board, 'CI test', '', False, FAILURE, [ message ], job_link)
 
     @classmethod
-    def skipped(cls, message, artifact='', board=''):
+    def skipped(cls, message, artifact='', board='', job_link=None):
         """
-        Create an entry for CI tests that were not run.
+        Create an entry for CI tests that were not run, linking the job that
+        explains it, if any.
         """
-        return cls(artifact, board, 'CI test', '', False, SKIP, [ message ], None)
+        return cls(artifact, board, 'CI test', '', False, SKIP, [ message ], job_link)
 
     def to_dict(self):
         return {
