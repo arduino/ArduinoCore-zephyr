@@ -43,11 +43,6 @@ static void wakeup_pin_isr(const struct device *port, struct gpio_callback *cb,
 	k_sem_give(&wakeup_sem);
 }
 
-static void wait_for_wakeup(int64_t ms) {
-	k_sem_reset(&wakeup_sem);
-	k_sem_take(&wakeup_sem, ms < 0 ? K_FOREVER : K_MSEC(ms));
-}
-
 static void run_wakeup_callbacks(void) {
 	for (size_t i = 0; i < ARRAY_SIZE(wakeup_callbacks) && wakeup_callbacks[i] != NULL; i++) {
 		wakeup_callbacks[i]();
@@ -59,7 +54,8 @@ void rak_sleep(int64_t ms) {
 		return;
 	}
 
-	wait_for_wakeup(ms);
+	k_sem_reset(&wakeup_sem);
+	k_sem_take(&wakeup_sem, ms < 0 ? K_FOREVER : K_MSEC(ms));
 	run_wakeup_callbacks();
 }
 
@@ -70,12 +66,14 @@ void rak_sleep_all(int64_t ms) {
 		return;
 	}
 
+	k_sem_reset(&wakeup_sem);
+
 	for (size_t i = 0; i < ARRAY_SIZE(devices); i++) {
 		suspended[i] = device_is_ready(devices[i]) && !pm_device_runtime_is_enabled(devices[i]) &&
 					   pm_device_action_run(devices[i], PM_DEVICE_ACTION_SUSPEND) == 0;
 	}
 
-	wait_for_wakeup(ms);
+	k_sem_take(&wakeup_sem, ms < 0 ? K_FOREVER : K_MSEC(ms));
 
 	for (size_t i = 0; i < ARRAY_SIZE(devices); i++) {
 		if (suspended[i]) {

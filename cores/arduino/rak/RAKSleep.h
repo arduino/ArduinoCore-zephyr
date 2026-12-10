@@ -117,10 +117,6 @@ public:
 	 * still being sent, and the rest comes out only after the next write().
 	 * 2. The PWM pins are not brought back after the sleep: each pin holds
 	 * its level until the next analogWrite() on it.
-	 * 3. A PWM block is suspended as a whole, so all of its pins are
-	 * disconnected, also the ones never used with analogWrite().
-	 * On the RAK4631, D0, D2 and D3 share one block, D4, D5 and D6 another,
-	 * and D7 and D8 the third.
 	 *
 	 * @param ms_time Duration; 0 returns at once.
 	 */
@@ -150,9 +146,7 @@ public:
 	 *
 	 * The pin becomes an input, pulled down for a rising edge and up for a
 	 * falling edge. Do not use attachInterrupt() or detachInterrupt() on the
-	 * same pin: they change the same pin interrupt. Do not use a pin that
-	 * shares a PWM block with an analogWrite() pin (see all(int)): the PWM
-	 * disconnects it, and it can no longer end a sleep.
+	 * same pin: they change the same pin interrupt.
 	 *
 	 * @param mode Edge that wakes the device.
 	 * @param pin  Arduino pin number.

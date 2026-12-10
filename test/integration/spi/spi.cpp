@@ -23,6 +23,10 @@ constexpr unsigned long CYCLE_US = DIV_ROUND_UP(1000000, CONFIG_SYS_CLOCK_HW_CYC
 constexpr pin_size_t CS_SENSE = WB_IO5;
 constexpr pin_size_t SCK_SENSE = WB_IO6;
 
+// The device behind SPI
+static const struct device *const spi_dev =
+	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), spis, 0));
+
 static uint8_t sent[SIZE];
 static uint8_t buf[SIZE];
 static volatile unsigned long edges;
@@ -223,6 +227,7 @@ TEST(SPI, transfer16) {
 // Runs last
 TEST(SPI, end) {
 	SPI.end();
+	CHECK_FALSE_TEXT(device_is_ready(spi_dev), "end() left the device initialized");
 	SPI.begin();
 	check_transfer(256, SPISettings(1000000, MSBFIRST, SPI_MODE0));
 }
