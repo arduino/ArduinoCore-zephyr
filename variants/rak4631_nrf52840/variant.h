@@ -60,7 +60,7 @@
  * WisBlock Base GPIO definitions
  */
 #define WB_IO1    D0  /* P0.17, SLOT_A SLOT_B IO_SLOT, PWM */
-#define WB_IO2    D1  /* P1.02, SLOT_A SLOT_B IO_SLOT, PWM, 3V3_S power enable */
+#define WB_IO2    D1  /* P1.02, SLOT_A SLOT_B IO_SLOT, 3V3_S power enable */
 #define WB_IO3    D2  /* P0.21, SLOT_C IO_SLOT, PWM */
 #define WB_IO4    D3  /* P0.04, SLOT_C IO_SLOT, PWM, also A2 */
 #define WB_IO5    D4  /* P0.09, SLOT_D IO_SLOT, PWM (NFC pin used as GPIO) */
