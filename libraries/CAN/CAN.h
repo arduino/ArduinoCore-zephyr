@@ -99,7 +99,17 @@ public:
 	bool beginFD(CanBitRate arbitration_bitrate, uint32_t data_bitrate, bool bitrate_switch = true);
 	void end() override;
 
+	/**
+	 * Wait up to TX_TIMEOUT_MS (100 ms) for TX mailbox admission and transmission
+	 * completion.
+	 * @return 1 on completed transmission, 0 if no TX mailbox is available, or a
+	 * negative errno. -ETIMEDOUT is returned when the frame is not acknowledged in
+	 * time, and immediately by further writes while that frame is still pending:
+	 * it may still be transmitted later, once the bus recovers.
+	 * Call from thread context only.
+	 */
 	int write(CanMsg const &msg) override;
+	/** Same completion and timeout semantics as write(). */
 	int writeFD(CanFDMsg const &msg);
 	size_t available() override;
 	CanMsg read() override;
@@ -147,6 +157,18 @@ public:
 	int addReceiveFilter(uint32_t id, uint32_t mask, bool extended = false);
 
 private:
+	enum class TxState : uint8_t {
+		Idle,
+		Pending,
+		Completed,
+		Aborted
+	};
+	struct k_spinlock _tx_lock{};
+	struct k_sem _tx_done;
+	TxState _tx_state = TxState::Idle;
+	int _tx_status = 0;
+	static constexpr int64_t TX_TIMEOUT_MS = 100;
+
 	const struct device *_dev;
 	int _filter_id_std;
 	int _filter_id_ext;
@@ -179,6 +201,7 @@ private:
 	static void _callback_thread_entry(void *p1, void *p2, void *p3);
 
 	static void _rx_callback(const struct device *dev, struct can_frame *frame, void *user_data);
+	static void _tx_callback(const struct device *dev, int error, void *user_data);
 };
 
 } /* namespace arduino */
