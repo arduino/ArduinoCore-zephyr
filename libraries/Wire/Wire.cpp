@@ -6,6 +6,7 @@
 
 #include <Wire.h>
 #include <stddef.h>
+#include <zephyr/pm/device.h>
 #include <zephyr/sys/util_macro.h>
 
 #include <zephyr/logging/log.h>
@@ -88,6 +89,9 @@ void arduino::ZephyrI2C::end() {
 		memset(&i2c_cfg, 0, sizeof(i2c_cfg));
 	}
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
+#ifdef CONFIG_PM_DEVICE
+	(void)pm_device_action_run(i2c_dev, PM_DEVICE_ACTION_SUSPEND);
+#endif
 	(void)device_deinit(i2c_dev);
 #endif
 }
