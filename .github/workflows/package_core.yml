@@ -811,7 +811,14 @@ jobs:
   clean-test-temps:
     name: Clean up test results
     runs-on: ubuntu-latest
-    if: ${{ needs.verify-core.result == 'success' }}
+    # (the conditions of the jobs after verify-core do not rely on the
+    # implicit success(): it fails if any job before them was skipped, as
+    # package-index is outside of pull requests)
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success' }}
     needs:
       - build-env
       - package-core
@@ -847,7 +854,12 @@ jobs:
   publish-core:
     name: Publish core
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success'
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
     needs:
       - build-env
       - package-core
@@ -896,6 +908,11 @@ jobs:
   prepare-json:
     name: Prepare jsons
     runs-on: ubuntu-latest
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success' }}
     needs:
       - build-env
       - package-core
@@ -949,7 +966,13 @@ jobs:
 
   ci-builds-upload:
     name: Upload to ci-builds
-    if: ${{ github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.verify-core.result == 'success'
+          && needs.prepare-json.result == 'success'
+          && needs.publish-core.result == 'success'
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
     runs-on: ubuntu-latest
     needs:
       - build-env
