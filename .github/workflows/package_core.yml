@@ -570,12 +570,22 @@ jobs:
     name: Test
     needs:
       - build-env
+      - build-board
+      - select-packages
       - package-core
       - test-native-sim
-    # (also runs if some packages failed, to test the others; boards whose
-    # native_sim tests failed are skipped, as they are faster and catch most
-    # issues; all of them if native_sim could not be built)
-    if: ${{ !cancelled() && needs.build-env.result == 'success' && needs.test-native-sim.outputs.matrix != '' }}
+    # Only if the native_sim tests, the loader builds and the packaging all
+    # succeeded (nothing to package is fine): the tests of the packages take
+    # long, and a failure of those jobs is reported right away by the full
+    # report instead (see verify-core).
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.test-native-sim.result == 'success'
+          && needs.test-native-sim.outputs.matrix != ''
+          && needs.build-board.result == 'success'
+          && needs.select-packages.result == 'success'
+          && contains(fromJSON('["success", "skipped"]'), needs.package-core.result) }}
     permissions:
       contents: read
       actions: read
@@ -604,6 +614,8 @@ jobs:
       ALL_BOARD_DATA: ${{ needs.build-env.outputs.ALL_BOARD_DATA }}
       NATIVE_SIM_BOARD_DATA: ${{ needs.build-env.outputs.NATIVE_SIM_BOARD_DATA }}
       NATIVE_SIM_MATRIX: ${{ needs.test-native-sim.outputs.matrix }}
+      # (the package tests were not run if a job before them failed)
+      TESTS_SKIPPED: ${{ needs.test-core.result == 'skipped' }}
       # (not reported if native_sim could not be built)
       NATIVE_SIM_SUMMARY: ${{ needs.test-native-sim.outputs.summary || format('[native_sim tests]({0}/{1}/actions/runs/{2}) FAILED :fire:', github.server_url, github.repository, github.run_id) }}
       CORE_VER: ${{ needs.build-env.outputs.CORE_VER }}
@@ -644,7 +656,7 @@ jobs:
           tar -I "zstd -T0 -19 --long=27" -chf build-reports-${{ needs.build-env.outputs.CORE_HASH }}.tar.zst zephyr-* arduino-*.json native_sim-sketches-*.json
           shopt -u nullglob
           # Collect all CI data into a JSON file
-          # (native_sim is reported by its own workflow, and never published:
+          # (native_sim is summarized by its own workflow, and never published:
           # keep it out of the summary and of the ci-builds metadata)
           extra/ci_collect_data.py --exclude-artifact native_sim build_info.json
 
