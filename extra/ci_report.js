@@ -685,12 +685,15 @@ function sketchLabelOf(m, sketch) {
 }
 
 // sizes of the selected boards and sketches (sidebar) that match the filter
+// (not only of the boards that ran tests of the sketches: sizes do not
+// depend on the tests)
 function sizeRows(m, view) {
   const f = view.filter ?? '';
-  const boards = new Set(selectedBoards(m, view));
+  const picked = selectionBoards(m, view.boards);
+  const boards = picked && new Set(picked);
   const sel = view.tests ?? { kind: 'all' };
   const sketches = sel.kind === 'group' ? new Set(m.groups.get(sel.id) ?? []) : sel.kind === 'sketch' ? new Set([sel.id]) : null;
-  return m.p.sizes.filter((s) => boards.has(s.board) && (!sketches || sketches.has(sketchKey(s.sketch))))
+  return m.p.sizes.filter((s) => (!boards || boards.has(s.board)) && (!sketches || sketches.has(sketchKey(s.sketch))))
     .filter((s) => matches([s.sketch, sketchLabelOf(m, s.sketch), m.label(s.board), s.board, s.link_mode].join('\n'), f));
 }
 
