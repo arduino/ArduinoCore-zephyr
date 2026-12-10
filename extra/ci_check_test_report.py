@@ -56,8 +56,11 @@ total, failed = check_report(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.ar
 
 for test in failed:
     message = test.status.legend
-    if test.issues:
-        message += f"\n{test.issues[0]}"
+    # the failed checks of a run (the expect scripts print one PASS or FAIL
+    # line per check), else the first issue, as the first compiler error
+    shown = [ issue for issue in test.issues if issue.startswith("FAIL:") ] or test.issues[:1]
+    if shown:
+        message += "\n" + "\n".join(shown)
     print(f"::error title={escape_property(test.sketch)}::{escape_data(message)}")
 
 if not total:
