@@ -759,10 +759,6 @@ seeed_xiao_nrf54l15.upload.use_1200bps_touch=false
 seeed_xiao_nrf54l15.upload.wait_for_upload_port=false
 seeed_xiao_nrf54l15.upload.native_usb=true
 seeed_xiao_nrf54l15.upload.target=nrf54l
-seeed_xiao_nrf54l15.upload.offset=0x0 # uploader programs at absolute addresses (sketch partition start 0x60000)
-seeed_xiao_nrf54l15.bootloader.tool=pyocd
-seeed_xiao_nrf54l15.bootloader.tool.default=pyocd
-seeed_xiao_nrf54l15.bootloader.file=zephyr-{build.variant}.elf
 seeed_xiao_nrf54l15.bootloader.target=nrf54l
 # No working debug setup yet: the bundled OpenOCD needs to be rebuilt with nRF54L support to enable these
 seeed_xiao_nrf54l15.debug.executable=
