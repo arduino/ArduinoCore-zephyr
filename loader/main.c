@@ -172,6 +172,7 @@ static int loader(const struct shell *sh) {
 		memcpy(header, (const void *)base_addr, sizeof(header));
 	}
 #else
+#if defined(CONFIG_FLASH_MAP)
 	const struct flash_area *fa;
 	int rc;
 
@@ -182,6 +183,7 @@ static int loader(const struct shell *sh) {
 		recoverable_error_led();
 		return rc;
 	}
+#endif
 
 #if defined(CONFIG_OTA)
 	try_ota_update(fa);
@@ -190,12 +192,16 @@ static int loader(const struct shell *sh) {
 	uintptr_t base_addr = DT_PARTITION_ADDR(DT_NODELABEL(user_sketch));
 
 	char header[SKETCH_HEADER_LEN];
+#if defined(CONFIG_FLASH_MAP)
 	rc = flash_area_read(fa, 0, header, sizeof(header));
 	if (rc) {
 		printk("Failed to read header, rc %d\n", rc);
 		recoverable_error_led();
 		return rc;
 	}
+#else
+	memcpy(header, (const void *)base_addr, sizeof(header));
+#endif
 #endif /* CONFIG_ARCH_POSIX */
 
 	bool sketch_valid = true;

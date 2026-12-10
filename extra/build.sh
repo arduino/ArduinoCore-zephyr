@@ -260,10 +260,24 @@ for domain in "${domains[@]}"; do
 	name=${domain%% *}
 	image_dir=${domain#* }/zephyr
 	rm -f firmwares/$variant/$name.*
+	# board.cmake may redirect which hex file 'west flash' uses (e.g. a signed
+	# image for TrustZone-secure cores, see kit_pse84_ai's board.cmake); Zephyr
+	# records the resolved choice per build in runners.yaml, so read it from
+	# there instead of guessing, to stay in sync with 'west flash' for every
+	# board without hardcoding board-specific logic here.
+	hex_file=zephyr.hex
+	if [ -f "$image_dir/runners.yaml" ]; then
+		hex_file=$(sed -n 's/^[[:space:]]*hex_file:[[:space:]]*//p' "$image_dir/runners.yaml")
+	fi
 	for ext in elf bin hex uf2 exe; do
 		for kind in "" .signed; do
-			if [ -f "$image_dir/zephyr$kind.$ext" ]; then
-				cp "$image_dir/zephyr$kind.$ext" firmwares/$variant/$name$kind.$ext
+			if [ "$ext" = "hex" ] && [ -z "$kind" ]; then
+				src="$image_dir/$hex_file"
+			else
+				src="$image_dir/zephyr$kind.$ext"
+			fi
+			if [ -f "$src" ]; then
+				cp "$src" firmwares/$variant/$name$kind.$ext
 			fi
 		done
 	done
