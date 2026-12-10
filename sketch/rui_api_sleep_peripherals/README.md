@@ -14,6 +14,9 @@ uses Serial1, Serial2, Wire, SPI, the ADC and the PWM, and every loop:
    `api.system.sleep.all()`, which suspends the serial ports, Wire, SPI,
    the ADC and the PWM; a falling edge on WB_IO1 ends the sleep early
 8. prints how long it slept and whether the timer or WB_IO1 woke it
+9. prints how many times the wakeup callback, registered in `setup()`
+   with `api.system.sleep.registerWakeupCallback()`, has run: once after
+   every sleep, so the count goes up by one every loop
 
 The blue LED shows the PWM sleep: it glows while the device is awake and
 goes dark when `all()` puts it to sleep.

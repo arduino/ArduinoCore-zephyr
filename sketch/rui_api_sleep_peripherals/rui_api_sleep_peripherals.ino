@@ -42,6 +42,12 @@ void loop() {
 #define ADC_RESOLUTION    12
 
 static char line[64];
+static int wakeup_count;
+
+/* Runs after every sleep, once all() has resumed the peripherals. */
+static void wakeup_callback() {
+	wakeup_count++;
+}
 
 static void print_line() {
 	Serial1.println(line);
@@ -134,6 +140,8 @@ void setup() {
 	/* A falling edge on WB_IO1 (a button to GND) ends the sleep early. */
 	api.system.sleep.setup(RUI_WAKEUP_FALLING_EDGE, WB_IO1);
 
+	api.system.sleep.registerWakeupCallback(wakeup_callback);
+
 	snprintf(line, sizeof(line), "RAKwireless RUI API Peripheral Sleep Example");
 	print_line();
 }
@@ -160,6 +168,9 @@ void loop() {
 	unsigned long slept = millis() - start;
 	snprintf(line, sizeof(line), "Woke up after %lu ms by %s", slept,
 			 slept < SLEEP_TIME_MS ? "WB_IO1" : "the timer");
+	print_line();
+
+	snprintf(line, sizeof(line), "Wakeup callback: called %d times", wakeup_count);
 	print_line();
 }
 
