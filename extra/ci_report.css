@@ -39,7 +39,7 @@ pre {
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
 pre mark { background: var(--mark-code); color: #fff; }
 button { font: inherit; color: inherit; }
-.note, .count { color: var(--muted); }
+.note, .count, .skipmsg { color: var(--muted); }
 .note { margin: 8px 0; }
 
 /* layout: sidebar + main column */

@@ -434,8 +434,15 @@ function pageTitle(m) {
           info.date && `on ${info.date}`].filter(Boolean).join(' ');
 }
 
+// placeholder of the tests not run on a board, skipped (see ci_collect_data.py)
+const isSkipped = (m, t) => t.name === 'CI test' && t.status === m.S.SKIP;
+
 function results(m, tests) {
   const S = m.S;
+  // (the placeholders of the boards not tested are not sketches)
+  const real = tests.filter((t) => !isSkipped(m, t));
+  if (tests.length && !real.length) return 'tests not run';
+  tests = real;
   // one outcome per sketch of each board, not per link mode test: a sketch
   // built for both link modes counts once, with its worst status. A sketch
   // that also ran on native_sim counts with its run icon instead of its
@@ -476,10 +483,13 @@ function recapRow(m, view, b, tests) {
     return `<tr data-board='${esc(b)}'>${name}<td>${m.status(S.FAILURE).board_icon}</td><td colspan='3'>Core build failed ${link(l.job_link, 'log')}</td></tr>`;
   }
   const warn = l ? `${m.status(l.status).board_icon} ${l.warnings?.length ? `${m.p.icons.warnings} ${l.warnings.length}` : m.p.icons.no_warnings}` : '–';
+  // a board not tested shows why, not a count
+  const skipped = tests.length && tests.every((t) => isSkipped(m, t))
+    ? `<td>${m.status(S.SKIP).test_icon} <span class='skipmsg'>${esc(tests[0].issues[0] ?? 'tests not run')}</span></td>` : null;
   const worst = tests.length ? m.status(Math.max(...tests.map((t) => t.status))).board_icon : '';
   const ram = l?.meminfo?.RAM;
   const ramCell = ram ? `${bar(ram[0], ram[1])} ${pct(ram[0], ram[1])}` : '–';
-  return `<tr data-board='${esc(b)}'>${name}<td>${warn}</td><td>${worst ? `${worst} ` : ''}${results(m, tests)}</td>`
+  return `<tr data-board='${esc(b)}'>${name}<td>${warn}</td>${skipped ?? `<td>${worst ? `${worst} ` : ''}${results(m, tests)}</td>`}`
     + `<td class='n'>${ramCell}</td><td>${logs.join(' · ')}</td></tr>`;
 }
 
