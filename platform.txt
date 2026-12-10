@@ -92,7 +92,7 @@ build.link_args.check-dynamic="-T{build.variant.path}/syms-dynamic.ld" "-T{build
 
 # link_args.build-* are used to create the final binary. -common are added to both static and dynamic.
 build.link_args.build-dynamic="-T{build.ldscript.path}/build-dynamic.ld" -r
-build.link_args.build-static="-T{build.variant.path}/syms-static.ld" "-T{build.ldscript.path}/memory-static.ld" "-T{build.ldscript.path}/build-static.ld"
+build.link_args.build-static="-T{build.variant.path}/syms-static.ld" "-T{build.ldscript.path}/memory-static.ld" "-T{build.ldscript.path}/build-static.ld" -Wl,--orphan-handling=error
 build.link_args.build-common="-Wl,-Map,{build.path}/{build.project_name}.map" -o "{build.path}/{build.project_name}_debug.elf"
 
 # zsk_args are used to create the final binary with zephyr-sketch-tool
@@ -110,6 +110,9 @@ build.zsk_args.startup-mode-immediate=-immediate
 # the .signed.dfu copy for MCUboot's USB DFU, 0 for none) and
 # build.squash.image_version in boards.local.txt
 build.zsk_args.squash=
+# the .elf is uploaded only in dynamic mode: a static build squashes the .bin alone
+build.zsk_args.squash_elf-dynamic={build.zsk_args.squash}
+build.zsk_args.squash_elf-static=
 build.squash.erase_size=
 build.squash.header_size=
 build.squash.slot_size=
@@ -182,7 +185,7 @@ recipe.objcopy.bin.pattern="{compiler.path}{compiler.elf2hex.cmd}" {compiler.elf
 recipe.objcopy.hex.pattern="{compiler.path}{compiler.elf2hex.cmd}" {compiler.elf2hex.hex.flags} {compiler.elf2hex.extra_flags} "{build.path}/{build.project_name}.elf" "{build.path}/{build.project_name}.hex"
 
 ## Mangle the file
-recipe.hooks.objcopy.postobjcopy.1.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} {build.zsk_args.squash} "{build.path}/{build.project_name}.elf"
+recipe.hooks.objcopy.postobjcopy.1.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} {build.zsk_args.squash_elf-{build.link_mode}} "{build.path}/{build.project_name}.elf"
 recipe.hooks.objcopy.postobjcopy.2.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" {build.zsk_args.debug} {build.zsk_args.mode-{build.link_mode}} {build.zsk_args.startup-mode-{build.boot_mode}} {build.zsk_args.squash} "{build.path}/{build.project_name}.bin"
 recipe.hooks.objcopy.postobjcopy.3.pattern="{runtime.tools.zephyr-sketch-tool.path}/zephyr-sketch-tool" -ota -ota-loader "{runtime.platform.path}/firmwares/{build.variant}/{loader.basename}.bin" -ota-sketch "{build.path}/{build.project_name}.{upload.extension}" -ota-offset {build.ota.sketch_offset} -ota-magic {build.ota.magic} -output "{build.path}/{build.project_name}"
 
@@ -431,7 +434,7 @@ tools.pyocd.swd_flash.cmd="{tools.pyocd.cmd}" load --target {bootloader.target} 
 tools.jlink.path={runtime.tools.jlink.path}
 tools.jlink.cmd.linux=JLinkExe
 tools.jlink.cmd.windows=JLink.exe
-tools.jlink.cmd.darwin=JLinkExe
+tools.jlink.cmd.macosx=JLinkExe
 tools.jlink.upload.params.verbose=-v
 tools.jlink.upload.params.quiet=
 tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher.jlink"
