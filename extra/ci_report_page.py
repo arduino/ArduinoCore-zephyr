@@ -11,11 +11,10 @@
 # is uploaded as a non-zipped artifact, that GitHub serves as a web page (see
 # package_core.yml): it must not load anything from outside.
 #
-# Usage: ci_report_page.py <out.html> [<build_info.json>] [--native-sim <report.json>]
+# Usage: ci_report_page.py <out.html> <build_info.json> [--native-sim <report.json>]
 #                          [--sizes <dir>] [--deltas <dir>] [--size-deltas available|unavailable|none]
 #                          [--downloads <downloads.json>] [--package-index <url>] [--ci-builds <url>]
-#  - build_info.json: data of the core artifacts, see ci_collect_data.py;
-#    without it, the page of the native_sim tests only (see test_native_sim.yml)
+#  - build_info.json: data of the core artifacts, see ci_collect_data.py
 #  - --native-sim: data of the native_sim tests (missing file: native_sim not built)
 #  - --sizes: folder of the arduino-*.json compilation reports, for the sketch sizes
 #  - --deltas: folder of the same reports with the size deltas to the base
@@ -166,17 +165,12 @@ def run_info(env, now):
 def build_payload(build_info, native_sim, sizes, size_deltas, info=None, downloads=None, package_index=None,
                   ci_builds=None):
     """
-    Returns the data embedded in the page, see the module comment. With no
-    build_info, the page of the native_sim tests only, with their run data.
+    Returns the data embedded in the page, see the module comment.
     info: the information on the CI run, see run_info().
     downloads: the download links of the core packages, see main().
     package_index: the Board Manager URL of the pull request packages.
     ci_builds: the link to the build in the ci-builds page.
     """
-    if build_info is None:
-        build_info = {"job_link_stem": native_sim["job_link_stem"], "ci_run_passed": native_sim["ci_run_passed"],
-                      "artifacts": [], "all_board_data": {}, "board_loaders": {}, "all_tests": [],
-                      "regions_by_soc": native_sim.get("regions_by_soc", {})}
     artifacts = list(build_info["artifacts"])
     boards = dict(build_info["all_board_data"])
     loaders = dict(build_info["board_loaders"])
@@ -236,7 +230,7 @@ def write_page(payload, out_path):
 def main():
     parser = argparse.ArgumentParser(description="Write the CI report page")
     parser.add_argument("out")
-    parser.add_argument("build_info", nargs="?")
+    parser.add_argument("build_info")
     parser.add_argument("--native-sim")
     parser.add_argument("--sizes")
     parser.add_argument("--deltas")
@@ -246,15 +240,9 @@ def main():
     parser.add_argument("--ci-builds")
     args = parser.parse_args()
 
-    if not args.build_info and not args.native_sim:
-        parser.error("build_info or --native-sim required")
-    build_info = None
-    if args.build_info:
-        with open(args.build_info) as f:
-            build_info = json.load(f)
+    with open(args.build_info) as f:
+        build_info = json.load(f)
     native_sim = read_report(args.native_sim) if args.native_sim else None
-    if build_info is None and native_sim is None:
-        parser.error(f"cannot read {args.native_sim}")
     sizes = read_sizes(args.sizes, args.deltas) if args.sizes else []
     info = run_info(os.environ, datetime.now(timezone.utc))
     downloads = (read_report(args.downloads) or {}) if args.downloads else {}

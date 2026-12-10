@@ -35,6 +35,15 @@ function buildModel(p) {
 
   // native_sim last (its data is appended to the core artifacts)
   const artifacts = [...boardsByArtifact.keys()].sort((a, b) => (a === 'native_sim') - (b === 'native_sim'));
+  // native_sim is shown collapsed, unless its tests failed (or only their
+  // run did) or there is nothing else to show
+  // packages whose boards were all skipped (nothing tested, each board says
+  // why) are shown collapsed
+  const notTested = new Set(artifacts.filter((a) => a !== 'native_sim'
+    && p.tests.some((t) => t.artifact === a)
+    && p.tests.filter((t) => t.artifact === a).every((t) => t.name === 'CI test' && t.status === byName.SKIP)));
+  const simOpen = p.tests.some((t) => t.artifact === 'native_sim' && (!statuses.get(t.status)?.passed || t.run_success === false))
+    || (artifacts.length === 1 && artifacts[0] === 'native_sim');
 
   // test groups (library or examples group, '' for the CI entries) and their sketches
   const groups = new Map();
@@ -71,8 +80,9 @@ function buildModel(p) {
   return {
     p, statuses, S: byName,
     artifacts,
-    // page of the native_sim tests only (see test_native_sim.yml)
-    nativeOnly: p.run.artifacts.length === 1 && p.run.artifacts[0] === 'native_sim',
+    simOpen,
+    // whether the boards of an artifact are shown by default (see recapOpen)
+    openByDefault: (a) => (a === 'native_sim' ? simOpen : !notTested.has(a)),
     boardsByArtifact,
     groups: new Map([...groups].sort(([a], [b]) => a.localeCompare(b))),
     socs: new Map([...socs].sort(([a], [b]) => a.localeCompare(b))),
@@ -295,7 +305,7 @@ function renderSidebar(m, view) {
   // unless only native_sim boards are selected)
   const simBoards = new Set(m.boardsByArtifact.get('native_sim') ?? []);
   const selBoards = selectionBoards(m, view.boards ?? { kind: 'all' });
-  const simOnly = m.nativeOnly || (selBoards?.length > 0 && selBoards.every((b) => simBoards.has(b)));
+  const simOnly = selBoards?.length > 0 && selBoards.every((b) => simBoards.has(b));
   const forTests = selectTests(m, view, { tests: false }).map((t) => (!simOnly && t.artifact === 'native_sim'
     && t.status === m.S.EXPECTED_ERROR ? { ...t, status: m.S.PASS } : t));
   const hit = (tests, boards = []) => !filter || tests.some((t) => matches(testText(m, t), filter))
@@ -316,7 +326,7 @@ function renderSidebar(m, view) {
     const list = m.boardsByArtifact.get(a);
     const tests = forBoards.filter((t) => t.artifact === a);
     const key = `artifact:${a}`;
-    const open = expanded(key, a !== 'native_sim' || m.nativeOnly);
+    const open = expanded(key, m.openByDefault(a));
     boards.push(boardEntry('artifact', a, a, tests, list, toggleBtn(key, open)));
     if (!open) continue;
     for (const b of list) {
@@ -408,7 +418,7 @@ function renderHeader(m) {
   // the workflow run is linked from its number, if known
   const notes = [p.info?.run_number ? '' : link(p.run.job_link_stem, 'workflow run ↗'), ns, index,
     p.ci_builds ? link(p.ci_builds, 'ci-builds ↗') : ''].filter(Boolean);
-  return `<header><h1>${m.nativeOnly ? 'native_sim ' : ''}CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
+  return `<header><h1>CI run — ${run}</h1>${runInfo(p.info, p.run.job_link_stem)}`
     + `${notes.length ? `<div class='note'>${notes.join(' · ')}</div>` : ''}</header>`;
 }
 
@@ -473,13 +483,14 @@ function recapRow(m, view, b, tests) {
     + `<td class='n'>${ramCell}</td><td>${logs.join(' · ')}</td></tr>`;
 }
 
-// whether the boards of an artifact are shown in the recap (native_sim
-// collapsed by default, but on its own page); with a board selection in a
+// whether the boards of an artifact are shown in the recap (collapsed by
+// default: native_sim unless it failed, and the packages not tested at all);
+// with a board selection in a
 // single artifact, there are no artifact headers and all are shown
 function recapOpen(m, view, a) {
   const kind = (view.boards ?? { kind: 'all' }).kind;
   if (kind !== 'all' && kind !== 'soc') return true;
-  const def = a !== 'native_sim' || m.nativeOnly;
+  const def = m.openByDefault(a);
   return view.collapsed?.has(`recap:${a}`) ? !def : def;
 }
 
