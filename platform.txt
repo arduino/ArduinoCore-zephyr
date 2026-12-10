@@ -92,7 +92,7 @@ build.link_args.check-dynamic="-T{build.variant.path}/syms-dynamic.ld" "-T{build
 
 # link_args.build-* are used to create the final binary. -common are added to both static and dynamic.
 build.link_args.build-dynamic="-T{build.ldscript.path}/build-dynamic.ld" -r
-build.link_args.build-static="-T{build.variant.path}/syms-static.ld" "-T{build.ldscript.path}/memory-static.ld" "-T{build.ldscript.path}/build-static.ld"
+build.link_args.build-static="-T{build.variant.path}/syms-static.ld" "-T{build.ldscript.path}/memory-static.ld" "-T{build.ldscript.path}/build-static.ld" -Wl,--orphan-handling=error
 build.link_args.build-common="-Wl,-Map,{build.path}/{build.project_name}.map" -o "{build.path}/{build.project_name}_debug.elf"
 
 # zsk_args are used to create the final binary with zephyr-sketch-tool
