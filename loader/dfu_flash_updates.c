@@ -328,6 +328,17 @@ static int sketch_update_start(const struct flash_area *fa, uint32_t img_start,
 		return err;
 	}
 
+	/* With swap-using-offset, the sector in front of the image must be erased:
+	 * after a swap it holds the header of the previous image, and MCUboot then
+	 * takes the upload as written at the wrong address and drops it. */
+	if (img_start > 0) {
+		err = flash_area_erase(fa, 0, img_start);
+		if (err) {
+			LOG_ERR("Flash area erase failed - 0 (%d)", err);
+			return err;
+		}
+	}
+
 	LOG_INF("Erase header (1) 0x%08x bytes at offset 0x%08x", sketch_layout.erase_size, img_start);
 	err = flash_area_erase(fa, img_start, sketch_layout.erase_size);
 	if (err) {
