@@ -19,3 +19,8 @@ get_branch_tip libraries arduino-libraries/ArduinoBLE master \
 
 # Arduino_SecureElement
 get_latest_release libraries arduino-libraries/Arduino_SecureElement \
+
+# ArduinoHttpClient: needed by the OTA library examples; "src" holds no
+# sketches, so none of its own examples are compiled
+get_latest_release libraries arduino-libraries/ArduinoHttpClient \
+	src
