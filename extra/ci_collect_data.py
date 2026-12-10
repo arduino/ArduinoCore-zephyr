@@ -229,12 +229,13 @@ def process_board(board_data, native_sim_failed):
         track_test(TestEntry.skipped("Core package was not built, tests skipped.", artifact, board))
         return
     # test-core does not start if the native_sim tests failed: the board
-    # package was not tested, a failure (native_sim is reported apart, the
-    # link points to the failed native_sim job, or to its build job)
+    # package was not tested, which is skipped, not a failure of its own (the
+    # failure is on the native_sim boards, and fails the run; the link points
+    # to the failed native_sim job, or to its build job)
     if native_sim_failed and not glob.glob(f"arduino-{subarch}-{board}-link_mode=*.json"):
         job_link = next((test.job_link for test in native_sim_failed if test.job_link),
                         JOB_URLS.get(ALL_BOARD_DATA.get('native_sim', {}).get('id')))
-        track_test(TestEntry.failure("Tests not run, as the native_sim tests failed.", artifact, board, job_link))
+        track_test(TestEntry.skipped("Tests not run, as the native_sim tests failed.", artifact, board, job_link))
         return
     # test-core was skipped, as a native_sim, loader or packaging job failed
     # (reported on its own, with the reasons above for the boards concerned):
@@ -302,7 +303,8 @@ OUTPUT_BOARDS = { board: board_data for board, board_data in ALL_BOARD_DATA.item
                   if board_data['artifact'] not in args.exclude_artifact }
 OUTPUT_SOCS = { board_data.get('soc') for board_data in OUTPUT_BOARDS.values() }
 
-ci_run_status = max((ARTIFACT_TESTS[artifact].status for artifact in ARTIFACTS), default=SKIP)
+# (the excluded artifacts, as native_sim, still count: a failure there fails the run)
+ci_run_status = max((group.status for group in ARTIFACT_TESTS.values()), default=SKIP)
 ci_run_passed = ci_run_status.passed
 
 # Serialize all data to JSON

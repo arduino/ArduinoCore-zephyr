@@ -158,6 +158,8 @@ def print_summary():
         title = f"# [CI run]({details_link()}) PASSED :green_circle:\n"
     else:
         failed_boards = [ f"{res.status.board_icon} `{board}`" for board, res in BOARD_TESTS.items() if not res.status.passed ]
+        # (no board failed, but the run did: native_sim, left out of the boards and reported apart, failed)
+        failed_boards = failed_boards or [ f"{FAILURE.board_icon} `native_sim`" ]
         title = f"# [CI run]({details_link()}) FAILED: {', '.join(failed_boards)}\n"
     f_print(title)
     if native_sim_summary:
