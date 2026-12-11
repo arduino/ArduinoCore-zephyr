@@ -82,15 +82,18 @@ SECTIONS {
         __exidx_end = .;
     } >FLASH
 
-    /* Sketches use the loader's TLS block via the absolute offsets in
-       tls-syms.S. ld computes TLS offsets as sym - segment start + 8 (TCB,
-       32-bit ARM), or 0 without a TLS segment: the tls-syms.S anchor at
-       VMA 8 makes them come out as tls-syms.S sets them. Any other TLS
-       input has no storage in the loader's block and is rejected below. */
-    .tbss 8 : {
+    /* Sketches use the loader's TLS block via the definitions in tls-syms.S.
+     * ld computes TLS offsets as sym - segment start + aligned TCB size
+     * (on ARM/AArch64), or 0 without a TLS segment: anchoring the .tbss at
+     * __loader_tls_base (that TCB size, also set in tls-syms.S) makes
+     * references to loader TLS symbols land where the loader defined them. */
+    .tbss __loader_tls_base : {
         __loader_tls_start = .;
         KEEP(*(.tbss.__loader_tls))
         __loader_tls_end = .;
+
+        /* TLS layout is defined in the loader, sketches can't add new symbols there.
+         * Any extra TLS input gets mapped here and is caught by the ASSERT below. */
         *(.tdata .tdata.* .gnu.linkonce.td.*)
         *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon)
     }

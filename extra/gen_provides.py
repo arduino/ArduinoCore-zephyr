@@ -22,6 +22,10 @@ from elftools.elf.sections import SymbolTableSection
 
 NativePtr = None
 
+def align_to_pow2(x, y):
+    """Round x up to a multiple of y, which must be a power of 2."""
+    return (x + y - 1) & ~(y - 1)
+
 def get_str_at(elf, addr):
     for section in elf.iter_sections():
         if section['sh_type'] == 'SHT_NOBITS' or addr < section['sh_addr'] or addr >= section['sh_addr'] + section['sh_size']:
@@ -280,26 +284,35 @@ def main():
             # TCB is 2 pointers: 8 bytes on 32-bit, 16 bytes on 64-bit.
             # See zephyr/arch/arm/core/tls.c: arch_tls_stack_setup().
             tcb_size = (elf.elfclass // 8) * 2
-            print(f"/* Offsets include {tcb_size} bytes for TCB data */")
 
-            # Anchor giving static sketch links a TLS segment, without which
-            # ld resolves TLS offsets to 0 (see build-static.ld). Its layout
-            # is 32-bit ARM only; it is inert where the loader has no TLS.
-            if tls_syms and not (elf['e_machine'] == 'EM_ARM' and elf.elfclass == 32):
+            # The TLS data starts at the next multiple of the TLS segment
+            # alignment after the TCB.
+            if tls_syms and elf['e_machine'] not in ('EM_ARM', 'EM_AARCH64'):
                 sys.stderr.write(
                     f"error: TLS offsets for static sketches are only supported on "
-                    f"32-bit ARM (got {elf['e_machine']}, ELFCLASS{elf.elfclass})\n")
+                    f"ARM and AArch64 (got {elf['e_machine']})\n")
                 sys.exit(1)
+            tls_segs = [seg for seg in elf.iter_segments() if seg['p_type'] == 'PT_TLS']
+            tls_align = max([seg['p_align'] for seg in tls_segs] + [4])
+            tls_base = align_to_pow2(tcb_size, tls_align)
+            print(f"/* Offsets include {tls_base} bytes for TCB data and padding */")
+
+            # Anchor giving static sketch links a TLS segment, without which
+            # ld resolves TLS offsets to 0. build-static.ld places it at
+            # __loader_tls_base, so that ld's own TLS offset computation
+            # (sym - segment start + aligned TCB size) yields the values below.
             print(
+                f"\n.global __loader_tls_base\n"
+                f".set __loader_tls_base, {tls_base}\n"
                 f"\n.section .tbss.__loader_tls, \"awT\", {prefix}nobits\n"
-                f".balign 4\n"
+                f".balign {tls_align}\n"
                 f".space 4\n"
                 f".previous"
             )
 
             # Sort by offset first, then size
             for name, offset, size in sorted(tls_syms, key=lambda x: (x[1], x[2])):
-                offset += tcb_size
+                offset += tls_base
                 print(
                     f"\n/* TLS offset {offset:#x}: {name} ({size} bytes) */\n"
                     f".global {name}\n"
