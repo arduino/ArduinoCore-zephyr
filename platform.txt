@@ -473,6 +473,15 @@ tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher
 # as \", which cmd.exe does not understand.
 tools.jlink.swd_flash.cmd=sh -c 'f=$(mktemp) || exit 1; printf "r\nh\nloadfile \042%s\042\nr\ng\nexit\n" "$1" > "$f"; "$2" -device "$3" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "{swd_flash.image}" "{tools.jlink.cmd}" "{bootloader.target}"
 tools.jlink.swd_flash.cmd.windows="{runtime.platform.path}/debugger/jlink_swd_flash.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{swd_flash.image}"
+# writes program.squashed.image (a binary) at program.squashed.address: a
+# squashed loader+sketch image, checked by MCUboot like a USB upload; first
+# erases program.squashed.erase ("<start> <end>" ranges, "|"-separated; on
+# Windows the .windows value, "<start> <end>" pairs separated by spaces), the
+# MCUboot trailers so no stale swap request or revert hits the image; the x
+# keeps an empty value from dropping the argument
+program.squashed.erase=
+tools.jlink.program.cmd=sh -c 'f=$(mktemp) || exit 1; { printf "r\nh\n"; IFS="|"; for r in ${1#x}; do printf "erase %s\n" "$r"; done; printf "loadfile \042%s\042 %s\nr\ng\nexit\n" "$2" "$3"; } > "$f"; "$4" -device "$5" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "x{program.squashed.erase}" "{program.squashed.image}" "{program.squashed.address}" "{tools.jlink.cmd}" "{bootloader.target}"
+tools.jlink.program.cmd.windows="{runtime.platform.path}/debugger/jlink_program.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{program.squashed.image}" {program.squashed.address} {program.squashed.erase}
 
 
 #

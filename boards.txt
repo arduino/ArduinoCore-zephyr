@@ -814,6 +814,17 @@ nanoxllink.tools.dfu-util.upload.pattern={tools.dfu-util.dual_dfu.pattern}
 
 nanoxllink.swd_flash.tool=jlink
 nanoxllink.bootloader.target=PIC32CK2051SG
+# Upload Using Programmer: the openocd recipe writes loader and sketch apart,
+# which a squashed image cannot boot (openocd has no PIC32CK flash driver
+# either), so write the signed squashed image to slot0 with J-Link
+nanoxllink.tools.openocd.program.pattern={tools.jlink.program.cmd}
+nanoxllink.program.squashed.image={build.path}/{build.project_name}.signed.{upload.extension}
+nanoxllink.program.squashed.address={loader.address}
+# slot0 and slot1 trailers (last 0x2000 of each 1 MiB slot, see the board dts)
+# and the slot1 image header (at 0 or one sector in), so a bad image cannot
+# fall back to a stale slot1 one through bootstrap
+nanoxllink.program.squashed.erase=0x0C0FE000 0x0C0FFFFF|0x0C1FE000 0x0C1FFFFF|0x0C100000 0x0C101FFF
+nanoxllink.program.squashed.erase.windows=0x0C0FE000 0x0C0FFFFF 0x0C1FE000 0x0C1FFFFF 0x0C100000 0x0C101FFF
 nanoxllink.iap_flash.image={runtime.platform.path}/firmwares/{build.variant}/{burner.basename}.dfu.bin
 nanoxllink.tools.dfu-util.iap_flash.cmd={tools.dfu-util.dual_dfu.iap_flash.pattern}
 
