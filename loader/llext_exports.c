@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <zephyr/llext/symbol.h>
 #include <zephyr/usb/usb_device.h>
+#include <zephyr/retention/bootmode.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,7 +19,6 @@
 #include <zephyr/drivers/pinctrl.h>
 #include <zephyr/device.h>
 #include <zephyr/pm/device.h>
-#include <zephyr/posix/unistd.h>
 #if defined(CONFIG_MBEDTLS)
 #include <mbedtls/memory_buffer_alloc.h>
 #include <mbedtls/debug.h>
@@ -83,6 +83,8 @@ EXPORT_LIBC_SYM(calloc);
 EXPORT_LIBC_SYM(free);
 EXPORT_LIBC_SYM(rand);
 EXPORT_LIBC_SYM(srand);
+EXPORT_LIBC_SYM(random);
+EXPORT_LIBC_SYM(srandom);
 EXPORT_LIBC_SYM(strtod);
 EXPORT_LIBC_SYM(strtol);
 EXPORT_LIBC_SYM(strtoul);
@@ -298,8 +300,14 @@ FORCE_EXPORT_SYM(bt_ctlr_set_public_addr);
 #if defined(CONFIG_STACK_CANARIES)
 FORCE_EXPORT_SYM(__stack_chk_guard);
 FORCE_EXPORT_SYM(__stack_chk_fail);
-// Required by  __stack_chk_init()
-EXPORT_LIBC_SYM(getentropy);
+/*
+ * Required by __stack_chk_init(). Exported under __real_ so the
+ * llext_wrappers.c trampoline can import it; declared locally instead of
+ * including <zephyr/posix/unistd.h> to avoid clashing with other
+ * prototypes already visible in this file.
+ */
+extern int getentropy(void *buffer, size_t length);
+EXPORT_SYMBOL_NAMED(getentropy, __real_getentropy);
 #endif
 
 #if defined(CONFIG_VIDEO)
@@ -419,12 +427,6 @@ FORCE_EXPORT_SYM(__assert_no_args);
 EXPORT_SYMBOL(stdin);
 EXPORT_SYMBOL(stdout);
 EXPORT_SYMBOL(stderr);
-
-#if defined(CONFIG_RING_BUFFER)
-EXPORT_SYMBOL(ring_buf_get);
-EXPORT_SYMBOL(ring_buf_peek);
-EXPORT_SYMBOL(ring_buf_put);
-#endif
 
 #ifdef CONFIG_ARM
 /* ARM compiler ABI helpers: exported as __real_##name for VN() trampolines in llext_wrappers.c */
@@ -611,10 +613,6 @@ FORCE_EXPORT_SYM(lorawan_register_dr_changed_callback);
 FORCE_EXPORT_SYM(lorawan_register_link_check_ans_callback);
 #endif
 
-#if defined(CONFIG_RETENTION_BOOT_MODE)
-FORCE_EXPORT_SYM(bootmode_set);
-#endif
-
 #if defined(CONFIG_REBOOT)
 FORCE_EXPORT_SYM(sys_reboot);
 #endif
@@ -648,4 +646,8 @@ EXPORT_SYMBOL(nvs_mount);
 #ifdef CONFIG_CRC32_IEEE
 #include <zephyr/sys/crc.h>
 EXPORT_SYMBOL(crc32_ieee_update);
+#endif
+
+#if defined(CONFIG_RETENTION_BOOT_MODE)
+EXPORT_SYMBOL(bootmode_set);
 #endif

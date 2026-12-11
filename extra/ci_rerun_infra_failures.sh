@@ -7,11 +7,16 @@
 # if any of them failed because of an infrastructure issue, such as a network
 # timeout while transferring the build environment.
 #
-# A failed job is considered an infrastructure failure if all its failed steps
-# are in the INFRA_STEPS list below, or if it failed without any failed step
-# (lost runner, setup error). The failed jobs are re-run if at least one of
-# them is an infrastructure failure: the other failures are usually caused by
-# the same issue, and real errors will just fail again.
+# A failed job is considered an infrastructure failure if:
+#  - it failed without any failed step (lost runner, setup error);
+#  - its first failed step is in the INFRA_STEPS list below: the steps after
+#    it that also failed (summaries, result checks...) only report its
+#    failure;
+#  - its log contains one of the NETWORK_ERRORS below (a download failed in
+#    any other step, like the core installation in a test job).
+# The failed jobs are re-run if at least one of them is an infrastructure
+# failure: the other failures are usually caused by the same issue, and real
+# errors will just fail again.
 #
 # The failed jobs are not re-run if:
 #  - the run is not completed, or already reached MAX_ATTEMPTS attempts;
@@ -28,7 +33,8 @@
 set -e
 
 MAX_ATTEMPTS=${MAX_ATTEMPTS:-3}
-INFRA_STEPS='^(Run actions/(checkout|download-artifact)@.*|Install OS dependencies|Restore build environment|Initialize Zephyr environment)$'
+INFRA_STEPS='^(Run actions/(checkout|download-artifact)@.*|Install OS dependencies|Restore build environment|Initialize Zephyr environment|Run \./\.github/actions/setup-native-sim)$'
+NETWORK_ERRORS='Download failed: |Could not resolve host|Temporary failure in name resolution|connection reset by peer|i/o timeout|TLS handshake timeout|ETIMEDOUT|ECONNRESET'
 
 REPO=$GITHUB_REPOSITORY
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
@@ -51,11 +57,17 @@ log ""
 # Classify the failed jobs of the last attempt
 JOBS=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]' | jq -cs --arg infra "$INFRA_STEPS" '
 	map(select(.conclusion == "failure" or .conclusion == "timed_out")
-	    | ([ .steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out") | .name ]) as $steps
-	    | { name, steps: $steps, infra: all($steps[]; test($infra)) })
+	    | ([ .steps // [] | sort_by(.number)[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name ]) as $steps
+	    | { id, name, steps: $steps, infra: (($steps | length) == 0 or ($steps[0] | test($infra))) })
 ')
 
-jq -r '.[] | "- \(if .infra then ":construction:" else ":x:" end) \(.name): \(if (.steps | length) > 0 then .steps | join(", ") else "no failed step" end)"' <<< "$JOBS" | tee -a "$SUMMARY"
+# Look for network errors in the logs of the other failed jobs
+for ID in $(jq -r '.[] | select(.infra | not) | .id' <<< "$JOBS"); do
+	MATCH=$(gh api "repos/$REPO/actions/jobs/$ID/logs" 2>/dev/null | grep -m1 -oE "($NETWORK_ERRORS).{0,60}" | tr -d '\r`' || true)
+	[ -z "$MATCH" ] || JOBS=$(jq -c --argjson id "$ID" --arg match "$MATCH" 'map(if .id == $id then .infra = true | .network = $match end)' <<< "$JOBS")
+done
+
+jq -r '.[] | "- \(if .infra then ":construction:" else ":x:" end) \(.name): \(if (.steps | length) > 0 then .steps | join(", ") else "no failed step" end)\(if .network then " (log: `\(.network)`)" else "" end)"' <<< "$JOBS" | tee -a "$SUMMARY"
 log ""
 
 skip() {

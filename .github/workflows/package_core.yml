@@ -464,6 +464,8 @@ jobs:
       CORE_BRANCH: ${{ needs.build-env.outputs.CORE_BRANCH }}
       PACKAGES: ${{ needs.select-packages.outputs.READY_PACKAGES }}
       CI_BUILDS_URL: ${{ needs.build-env.outputs.CI_BUILDS_URL }}
+    outputs:
+      PACKAGE_INDEX_URL: ${{ steps.package-index-url.outputs.PACKAGE_INDEX_URL }}
     steps:
 
       - uses: actions/checkout@v6
@@ -512,11 +514,13 @@ jobs:
           overwrite: true
 
       - name: Display final URL in the summary
+        id: package-index-url
         run: |
           ARTIFACT_ID=${{ steps.package-index-json.outputs.artifact-id }}
           PACKAGE_INDEX_URL="https://api.github.com/repos/${{ github.repository }}/actions/artifacts/${ARTIFACT_ID}/zip"
           PACKAGE_INDEX_URL="${PACKAGE_INDEX_URL}#${{ env.PACKAGE_INDEX_FILE }}"
           echo "[${PACKAGE_INDEX_URL}](${PACKAGE_INDEX_URL})" >> $GITHUB_STEP_SUMMARY
+          echo "PACKAGE_INDEX_URL=${PACKAGE_INDEX_URL}" >> $GITHUB_OUTPUT
 
 
 
@@ -566,12 +570,22 @@ jobs:
     name: Test
     needs:
       - build-env
+      - build-board
+      - select-packages
       - package-core
       - test-native-sim
-    # (also runs if some packages failed, to test the others; boards whose
-    # native_sim tests failed are skipped, as they are faster and catch most
-    # issues; all of them if native_sim could not be built)
-    if: ${{ !cancelled() && needs.build-env.result == 'success' && needs.test-native-sim.outputs.matrix != '' }}
+    # Only if the native_sim tests, the loader builds and the packaging all
+    # succeeded (nothing to package is fine): the tests of the packages take
+    # long, and a failure of those jobs is reported right away by the full
+    # report instead (see verify-core).
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.test-native-sim.result == 'success'
+          && needs.test-native-sim.outputs.matrix != ''
+          && needs.build-board.result == 'success'
+          && needs.select-packages.result == 'success'
+          && contains(fromJSON('["success", "skipped"]'), needs.package-core.result) }}
     permissions:
       contents: read
       actions: read
@@ -592,6 +606,7 @@ jobs:
     needs:
       - build-env
       - package-core
+      - package-index # (pull requests only)
       - test-core
       - test-native-sim
     if: ${{ !cancelled() }}
@@ -599,6 +614,8 @@ jobs:
       ALL_BOARD_DATA: ${{ needs.build-env.outputs.ALL_BOARD_DATA }}
       NATIVE_SIM_BOARD_DATA: ${{ needs.build-env.outputs.NATIVE_SIM_BOARD_DATA }}
       NATIVE_SIM_MATRIX: ${{ needs.test-native-sim.outputs.matrix }}
+      # (the package tests were not run if a job before them failed)
+      TESTS_SKIPPED: ${{ needs.test-core.result == 'skipped' }}
       # (not reported if native_sim could not be built)
       NATIVE_SIM_SUMMARY: ${{ needs.test-native-sim.outputs.summary || format('[native_sim tests]({0}/{1}/actions/runs/{2}) FAILED :fire:', github.server_url, github.repository, github.run_id) }}
       CORE_VER: ${{ needs.build-env.outputs.CORE_VER }}
@@ -639,7 +656,7 @@ jobs:
           tar -I "zstd -T0 -19 --long=27" -chf build-reports-${{ needs.build-env.outputs.CORE_HASH }}.tar.zst zephyr-* arduino-*.json native_sim-sketches-*.json
           shopt -u nullglob
           # Collect all CI data into a JSON file
-          # (native_sim is reported by its own workflow, and never published:
+          # (native_sim is summarized by its own workflow, and never published:
           # keep it out of the summary and of the ci-builds metadata)
           extra/ci_collect_data.py --exclude-artifact native_sim build_info.json
 
@@ -659,15 +676,40 @@ jobs:
             echo "SIZE_DELTAS=unavailable" >> $GITHUB_ENV
           fi
 
+      # (by name: the run has many artifacts; the core packages may come
+      # from an earlier attempt of the run)
+      - name: List core package links
+        continue-on-error: true # the links are optional
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_HASH: ${{ needs.build-env.outputs.CORE_HASH }}
+          ARTIFACTS: ${{ needs.build-env.outputs.ARTIFACTS }}
+          ARTIFACTS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts
+        run: |
+          jq -r '.[]' <<< "$ARTIFACTS" | while read -r artifact; do
+            NAME=ArduinoCore-${artifact}-${CORE_HASH}.tar.zst
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=${NAME}" \
+                   --jq "[.artifacts[] | select(.expired | not)] | max_by(.created_at) // empty
+                         | {\"${artifact}\": {name, url: \"${ARTIFACTS_URL}/\\(.id)\"}}"
+          done | jq -s 'add // {}' > core_downloads.json
+          cat core_downloads.json
+
       # The full report is a single page, uploaded as a non-zipped artifact
       # that GitHub shows in the browser, and linked from the summary
       # (failures here only lose the page: the summary then links to the
       # run, and the metadata, comment and publishing are not blocked)
       - name: Generate report page
         continue-on-error: true
+        env:
+          PACKAGE_INDEX_URL: ${{ needs.package-index.outputs.PACKAGE_INDEX_URL }}
+          # the pushes uploaded to ci-builds (see ci-builds-upload)
+          CI_BUILDS_PAGE: ${{ (github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/')) && 'https://arduino.github.io/core-ci-builds/' || '' }}
         run: |
+          # the ci-builds page, filtered on this build
+          CI_BUILDS_LINK=${CI_BUILDS_PAGE:+${CI_BUILDS_PAGE}?q=$(jq -rn --arg v "$CORE_VER" '$v | @uri')}
           extra/ci_report_page.py report-${{ needs.build-env.outputs.CORE_HASH }}.html build_info.json --native-sim native_sim-data.json \
-            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable}
+            --sizes . --deltas sketches-reports --size-deltas ${SIZE_DELTAS:-unavailable} --downloads core_downloads.json \
+            ${PACKAGE_INDEX_URL:+--package-index "$PACKAGE_INDEX_URL"} ${CI_BUILDS_LINK:+--ci-builds "$CI_BUILDS_LINK"}
 
       # (kept as long as the run logs, as the step summary that links to it)
       - name: Archive report page
@@ -769,7 +811,14 @@ jobs:
   clean-test-temps:
     name: Clean up test results
     runs-on: ubuntu-latest
-    if: ${{ needs.verify-core.result == 'success' }}
+    # (the conditions of the jobs after verify-core do not rely on the
+    # implicit success(): it fails if any job before them was skipped, as
+    # package-index is outside of pull requests)
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success' }}
     needs:
       - build-env
       - package-core
@@ -805,7 +854,12 @@ jobs:
   publish-core:
     name: Publish core
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success'
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
     needs:
       - build-env
       - package-core
@@ -854,6 +908,11 @@ jobs:
   prepare-json:
     name: Prepare jsons
     runs-on: ubuntu-latest
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.package-core.result == 'success'
+          && needs.verify-core.result == 'success' }}
     needs:
       - build-env
       - package-core
@@ -907,7 +966,13 @@ jobs:
 
   ci-builds-upload:
     name: Upload to ci-builds
-    if: ${{ github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+    if: >-
+      ${{ !cancelled()
+          && needs.build-env.result == 'success'
+          && needs.verify-core.result == 'success'
+          && needs.prepare-json.result == 'success'
+          && needs.publish-core.result == 'success'
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
     runs-on: ubuntu-latest
     needs:
       - build-env

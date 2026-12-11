@@ -17,6 +17,11 @@ list(APPEND DTS_ROOT ${CMAKE_CURRENT_LIST_DIR}/..)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 
+# Pad the loader image, as selected by CONFIG_LOADER_PADDING_*
+if(NOT CONFIG_LOADER_PADDING_NONE)
+    zephyr_linker_sources(SECTIONS SORT_KEY zzz_flash_padding flash_padding.ld)
+endif()
+
 project(app LANGUAGES C CXX)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/blobs)

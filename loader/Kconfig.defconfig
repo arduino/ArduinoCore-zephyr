@@ -1,0 +1,51 @@
+#
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Settings of Zephyr options for the loader. Sourced before Kconfig.zephyr:
+# kconfiglib applies defaults in the order it reads them, so these take
+# precedence over Zephyr's own.
+
+config PINCTRL
+	select PINCTRL_NON_STATIC
+
+# The network LED tracker only reads the byte counters, which come with
+# NET_STATISTICS itself: leave the protocol counters off by default.
+configdefault NET_STATISTICS_IPV4
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_IPV6
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_IPV6_ND
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_IPV6_PMTU
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_IPV4_PMTU
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_ICMP
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_UDP
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_TCP
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_RAW
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_MLD
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_IGMP
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_DNS
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_PKT_FILTER
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_PPP
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_ETHERNET
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_WIFI
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_VPN
+	default n if USE_NETWORK_LED_TRACKER
+configdefault NET_STATISTICS_QUIC
+	default n if USE_NETWORK_LED_TRACKER

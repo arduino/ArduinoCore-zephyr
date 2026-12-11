@@ -92,6 +92,7 @@ public:
 	void flush();
 
 	void end() {
+		flush();
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
 #ifdef CONFIG_PM_DEVICE
 		(void)pm_device_action_run(uart, PM_DEVICE_ACTION_SUSPEND);

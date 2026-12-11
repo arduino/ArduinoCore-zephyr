@@ -18,12 +18,12 @@
 #  results point to the report page at the --details-url URL, if given,
 #  otherwise to the CI run.
 #
-# Usage: ci_report_summary.py --native-sim [--details-url <url>] <json_file> <summary_file> <step_summary_file>
+# Usage: ci_report_summary.py --native-sim <json_file> <summary_file> <step_summary_file>
 #  For the native_sim tests only (collected with no other boards): write the
-#  short summary of the native_sim tests, a line linking to their report page
-#  with the counts of its sketches, to the summary file, and the same line
-#  with the list of the failing sketches to the step summary file. Exits with
-#  an error if any native_sim test failed.
+#  short summary of the native_sim tests, a line with the counts of its
+#  sketches (not linked: the report is the one of the full run), to the
+#  summary file, and the same line with the list of the failing sketches to
+#  the step summary file. Exits with an error if any native_sim test failed.
 
 import argparse
 from collections import defaultdict
@@ -158,6 +158,8 @@ def print_summary():
         title = f"# [CI run]({details_link()}) PASSED :green_circle:\n"
     else:
         failed_boards = [ f"{res.status.board_icon} `{board}`" for board, res in BOARD_TESTS.items() if not res.status.passed ]
+        # (no board failed, but the run did: native_sim, left out of the boards and reported apart, failed)
+        failed_boards = failed_boards or [ f"{FAILURE.board_icon} `native_sim`" ]
         title = f"# [CI run]({details_link()}) FAILED: {', '.join(failed_boards)}\n"
     f_print(title)
     if native_sim_summary:
@@ -251,10 +253,10 @@ def native_sim_title(name):
 
 def print_native_sim_summary():
     """
-    Prints the short summary of the native_sim tests: their title line,
-    linking to their report page (or the CI run).
+    Prints the short summary of the native_sim tests: their title line, with
+    no link (they are reported by the full report, linked by its summary).
     """
-    f_print(native_sim_title(f"<a href='{details_link()}'>native_sim tests</a>"))
+    f_print(native_sim_title("native_sim tests"))
 
 parser = argparse.ArgumentParser(description="Write the CI summary of the collected data")
 parser.add_argument("--native-sim-summary", type=str.strip,

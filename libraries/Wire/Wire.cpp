@@ -7,6 +7,7 @@
 #include <Wire.h>
 #include <stddef.h>
 #include <zephyr/pm/device.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/sys/util_macro.h>
 
 #include <zephyr/logging/log.h>

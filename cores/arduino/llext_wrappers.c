@@ -143,6 +143,8 @@ V1(free, void *)
 /* stdlib.h - random */
 W0(int, rand)
 V1(srand, unsigned int)
+W0(long, random)
+V1(srandom, unsigned int)
 
 /* ctype.h */
 W1(int, isspace, int)
