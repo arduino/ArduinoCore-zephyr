@@ -17,6 +17,7 @@ arduino::ZephyrCAN::ZephyrCAN(const struct device *can_dev)
 	  _ext_filter_configured(false), _std_filter{.id = 0U, .mask = 0U, .flags = 0U},
 	  _ext_filter{.id = 0U, .mask = 0U, .flags = CAN_FILTER_IDE}, _tx_frame_flags(0U),
 	  _rx_user_callback(nullptr), _rx_user_data(nullptr), _cb_thread_started(false) {
+	k_sem_init(&_tx_done, 0U, 1U);
 	k_msgq_init(&_rx_msgq, reinterpret_cast<char *>(_rxbuf), sizeof(struct can_frame), 32U);
 	k_msgq_init(&_cb_msgq, reinterpret_cast<char *>(_cbbuf), sizeof(struct can_frame), 16U);
 	k_sem_init(&_cb_sem, 0U, K_SEM_MAX_LIMIT);
@@ -162,8 +163,64 @@ template <typename MsgType> int arduino::ZephyrCAN::_write_impl(MsgType const &m
 	frame.dlc = can_bytes_to_dlc(msg.data_length);
 	memcpy(frame.data, msg.data, msg.data_length);
 
-	int ret = can_send(_dev, &frame, K_MSEC(100), NULL, NULL);
-	return (ret == 0) ? 1 : -1;
+	k_spinlock_key_t key = k_spin_lock(&_tx_lock);
+	TxState const state = _tx_state;
+	if (state == TxState::Idle) {
+		_tx_state = TxState::Pending;
+	}
+	k_spin_unlock(&_tx_lock, key);
+
+	if (state == TxState::Aborted) {
+		/* A timed-out frame is still unacknowledged on the bus. */
+		return -ETIMEDOUT;
+	}
+	if (state != TxState::Idle) {
+		return 0;
+	}
+
+	/* No callback can be pending here: drop a give left by a late completion. */
+	k_sem_reset(&_tx_done);
+
+	int64_t const deadline = k_uptime_get() + TX_TIMEOUT_MS;
+	int ret = can_send(_dev, &frame, K_MSEC(TX_TIMEOUT_MS), _tx_callback, this);
+	if (ret != 0) {
+		/* A rejected send does not retain the callback context. */
+		key = k_spin_lock(&_tx_lock);
+		_tx_state = TxState::Idle;
+		k_spin_unlock(&_tx_lock, key);
+		return ret == -EAGAIN ? 0 : ret;
+	}
+
+	int64_t const remaining = deadline - k_uptime_get();
+	(void)k_sem_take(&_tx_done, remaining > 0 ? K_MSEC(remaining) : K_NO_WAIT);
+
+	key = k_spin_lock(&_tx_lock);
+	if (_tx_state == TxState::Completed) {
+		ret = _tx_status == 0 ? 1 : _tx_status;
+		_tx_state = TxState::Idle;
+	} else {
+		/* Keep the context reserved until the driver completes this frame. */
+		_tx_state = TxState::Aborted;
+		ret = -ETIMEDOUT;
+	}
+	k_spin_unlock(&_tx_lock, key);
+	return ret;
+}
+
+/* static */ void arduino::ZephyrCAN::_tx_callback(const struct device *dev, int error,
+												   void *user_data) {
+	ARG_UNUSED(dev);
+	ZephyrCAN *self = static_cast<ZephyrCAN *>(user_data);
+	k_spinlock_key_t key = k_spin_lock(&self->_tx_lock);
+	if (self->_tx_state == TxState::Pending) {
+		self->_tx_status = error;
+		self->_tx_state = TxState::Completed;
+		k_sem_give(&self->_tx_done);
+	} else if (self->_tx_state == TxState::Aborted) {
+		/* No waiter remains; allow the next write without a stale notification. */
+		self->_tx_state = TxState::Idle;
+	}
+	k_spin_unlock(&self->_tx_lock, key);
 }
 
 template <typename MsgType> bool arduino::ZephyrCAN::_read_impl(MsgType &msg) {
