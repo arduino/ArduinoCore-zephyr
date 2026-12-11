@@ -23,6 +23,7 @@
 #include "bootutil/bootutil_log.h"
 #include "bootutil/boot_hooks.h"
 #include "bootutil/fault_injection_hardening.h"
+#include "sysflash/sysflash.h"
 #include "bootutil/mcuboot_status.h"
 #include "usbd_dfu.h"
 
