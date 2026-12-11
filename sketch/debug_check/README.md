@@ -11,7 +11,7 @@ command sent on `Serial` triggers one kind of output:
 - `c` writes through a null pointer. The MPU stops the sketch and the green
   LED blinks 4 fast + 4 slow; press reset to recover.
 
-Any other key prints the menu again.
+Any other key except Enter prints the menu again.
 
 ## Hardware
 

@@ -16,7 +16,7 @@ using arduino::ZephyrSerial;
 
 constexpr unsigned long BAUDRATE = 115200;
 
-// The devices behind Serial1 and Serial2, for uart_err_check()
+// The devices behind Serial1 and Serial2, for uart_err_check() and check_end()
 static const struct device *const serial1_uart =
 	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), serials, 0));
 static const struct device *const serial2_uart =
@@ -225,8 +225,9 @@ static void check_baudrate(ZephyrSerial &tx, ZephyrSerial &rx) {
 
 // end() deinitializes the UART (CONFIG_DEVICE_DEINIT_SUPPORT), begin() has to
 // bring it back
-static void check_end(ZephyrSerial &tx, ZephyrSerial &rx) {
+static void check_end(ZephyrSerial &tx, ZephyrSerial &rx, const struct device *tx_uart) {
 	tx.end();
+	CHECK_FALSE_TEXT(device_is_ready(tx_uart), "end() left the device initialized");
 	tx.begin(BAUDRATE);
 	drain();
 	check_readStringUntil(tx, rx);
@@ -383,9 +384,9 @@ TEST(Serial2, baudrate) {
 
 // Last: a port that does not come back would fail every test after it
 TEST(Serial1, end) {
-	check_end(tx, rx);
+	check_end(tx, rx, serial1_uart);
 }
 
 TEST(Serial2, end) {
-	check_end(tx, rx);
+	check_end(tx, rx, serial2_uart);
 }

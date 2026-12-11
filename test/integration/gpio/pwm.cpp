@@ -116,3 +116,15 @@ TEST(PulseIn, timeout) {
 	LONGS_EQUAL(0, length);
 	CHECK_COMPARE(elapsed, <, 50UL);
 }
+
+// The pin never leaves the level pulseIn() measures
+TEST(PulseIn, timeoutAtLevel) {
+	analogWrite(PIN_A, 0);
+
+	unsigned long start = millis();
+	unsigned long length = pulseIn(PIN_B, LOW, 5000);
+	unsigned long elapsed = millis() - start;
+
+	LONGS_EQUAL(0, length);
+	CHECK_COMPARE(elapsed, <, 50UL);
+}

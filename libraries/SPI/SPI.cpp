@@ -6,6 +6,7 @@
 
 #include "SPI.h"
 #include <zephyr/kernel.h>
+#include <zephyr/pm/device.h>
 #include <zephyr/sys/byteorder.h>
 
 arduino::ZephyrSPI::ZephyrSPI(const struct device *spi) : spi_dev(spi) {
@@ -128,6 +129,9 @@ void arduino::ZephyrSPI::begin() {
 
 void arduino::ZephyrSPI::end() {
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
+#ifdef CONFIG_PM_DEVICE
+	(void)pm_device_action_run(spi_dev, PM_DEVICE_ACTION_SUSPEND);
+#endif
 	(void)device_deinit(spi_dev);
 #endif
 }

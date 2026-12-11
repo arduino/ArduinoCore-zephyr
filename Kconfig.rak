@@ -7,6 +7,7 @@ config RAK_RUI_API
 	depends on ARDUINO_API
 	depends on RZI
 	depends on RZI_STORAGE
+	select PM_DEVICE
 	default n
 	help
 	  Build the RAK additions in cores/arduino/rak and make them part of the

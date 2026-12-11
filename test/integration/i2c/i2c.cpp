@@ -26,6 +26,10 @@ constexpr unsigned long MEASURE_MAX_MS = 13;
 
 constexpr unsigned long CYCLE_US = DIV_ROUND_UP(1000000, CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC);
 
+// The device behind Wire
+static const struct device *const i2c_dev =
+	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(DT_PATH(zephyr_user), i2cs, 0));
+
 static uint8_t command(uint16_t code) {
 	Wire.beginTransmission(SHTC3);
 	Wire.write(code >> 8);
@@ -174,6 +178,7 @@ TEST(Wire, clock) {
 // Runs last
 TEST(Wire, end) {
 	Wire.end();
+	CHECK_FALSE_TEXT(device_is_ready(i2c_dev), "end() left the device initialized");
 	Wire.begin();
 	LONGS_EQUAL(0, command(WAKEUP));
 	delayMicroseconds(240);

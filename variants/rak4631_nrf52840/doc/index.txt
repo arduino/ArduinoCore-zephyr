@@ -53,7 +53,7 @@ Specification v1.0).
 | Arduino pin | WisBlock signal | nRF52840 pin | Notes                                    |
 |-------------|-----------------|--------------|------------------------------------------|
 | D0          | IO1             | P0.17        | PWM                                      |
-| D1          | IO2             | P1.02        | PWM; 3V3_S sensor-slot power enable      |
+| D1          | IO2             | P1.02        | 3V3_S sensor-slot power enable           |
 | D2          | IO3             | P0.21        | PWM                                      |
 | D3          | IO4             | P0.04        | PWM, also A2                             |
 | D4          | IO5             | P0.09        | PWM (NFC pin, used as GPIO)              |

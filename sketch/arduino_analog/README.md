@@ -4,8 +4,9 @@ Reads a RAK5811 0-5 V analog input module once a second and prints the raw
 ADC count and the input voltage.
 
 The sketch powers the RAK5811 through WB_IO1 and reads WB_A1 at 14-bit
-resolution (0 to 16383). The count is scaled by the 3.6 V ADC full scale and
-the 5/3 input divider of the RAK5811:
+resolution. The ADC channel is 12-bit, so `analogRead()` shifts the count
+left by 2: it runs from 0 to 16380 in steps of 4. The count is scaled by the
+3.6 V ADC full scale and the 5/3 input divider of the RAK5811:
 
 ```text
 voltage = 3.6 V * count / 16384 * 5 / 3

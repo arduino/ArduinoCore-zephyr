@@ -9,6 +9,7 @@
 
 #include <zephyr/sys/ring_buffer.h>
 #include <zephyr/kernel.h>
+#include <zephyr/pm/device.h>
 #include <api/HardwareSerial.h>
 #include <zephyrPinctrl.h>
 
@@ -92,6 +93,9 @@ public:
 
 	void end() {
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
+#ifdef CONFIG_PM_DEVICE
+		(void)pm_device_action_run(uart, PM_DEVICE_ACTION_SUSPEND);
+#endif
 		(void)device_deinit(uart);
 #endif
 	}

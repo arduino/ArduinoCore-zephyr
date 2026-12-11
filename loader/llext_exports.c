@@ -17,6 +17,7 @@
 #include <sys/time.h>
 #include <zephyr/drivers/pinctrl.h>
 #include <zephyr/device.h>
+#include <zephyr/pm/device.h>
 #include <zephyr/posix/unistd.h>
 #if defined(CONFIG_MBEDTLS)
 #include <mbedtls/memory_buffer_alloc.h>
@@ -160,6 +161,10 @@ EXPORT_SYMBOL(k_mem_slab_alloc);
 #if defined(CONFIG_PINCTRL)
 EXPORT_SYMBOL(pinctrl_lookup_state);
 EXPORT_SYMBOL(pinctrl_configure_pins);
+#endif
+
+#if defined(CONFIG_PM_DEVICE)
+EXPORT_SYMBOL(pm_device_action_run);
 #endif
 
 #if CONFIG_LOG

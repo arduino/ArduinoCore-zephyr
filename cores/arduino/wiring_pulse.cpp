@@ -25,22 +25,22 @@ unsigned long pulseIn(pin_size_t pinNumber, uint8_t state, unsigned long timeout
 	k_timer_init(&timer, NULL, NULL);
 	k_timer_start(&timer, K_USEC(timeout), K_NO_WAIT);
 
-	while (gpio_pin_get_dt(spec) == state && k_timer_status_get(&timer) == 0)
+	while (gpio_pin_get_dt(spec) == state && k_timer_remaining_ticks(&timer) > 0)
 		;
-	if (k_timer_status_get(&timer) > 0) {
+	if (k_timer_remaining_ticks(&timer) <= 0) {
 		goto cleanup;
 	}
 
-	while (gpio_pin_get_dt(spec) != state && k_timer_status_get(&timer) == 0)
+	while (gpio_pin_get_dt(spec) != state && k_timer_remaining_ticks(&timer) > 0)
 		;
-	if (k_timer_status_get(&timer) > 0) {
+	if (k_timer_remaining_ticks(&timer) <= 0) {
 		goto cleanup;
 	}
 
 	start = k_uptime_ticks();
-	while (gpio_pin_get_dt(spec) == state && k_timer_status_get(&timer) == 0)
+	while (gpio_pin_get_dt(spec) == state && k_timer_remaining_ticks(&timer) > 0)
 		;
-	if (k_timer_status_get(&timer) > 0) {
+	if (k_timer_remaining_ticks(&timer) <= 0) {
 		goto cleanup;
 	}
 	end = k_uptime_ticks();
