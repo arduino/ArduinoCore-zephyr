@@ -55,7 +55,7 @@ bool check_dfu_mode_requested(void) {
  * flash_img writes it, whatever the swap state. */
 static uint32_t slot1_image_start(void) {
 #if defined(CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET)
-	return DT_PROP(DT_MTD_FROM_FIXED_PARTITION(DT_NODELABEL(slot1_partition)), erase_block_size);
+	return DT_PROP(DT_GPARENT(DT_NODELABEL(slot1_partition)), erase_block_size);
 #else
 	return 0;
 #endif
