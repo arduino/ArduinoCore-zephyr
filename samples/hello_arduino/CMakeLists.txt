@@ -14,9 +14,4 @@ project(hello_world)
 
 target_sources(app PRIVATE src/app.cpp)
 
-# for USB device stack NEXT
-target_sources_ifdef(CONFIG_USB_DEVICE_STACK_NEXT app PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../../cores/arduino/usb_device_descriptor.c
-)
-
 zephyr_compile_options(-Wno-unused-variable -Wno-comment)
