@@ -3,7 +3,7 @@
 A LoRaWAN class A end device on RZI. It joins over OTAA in the EU868 region,
 turns ADR on and then sends an unconfirmed 4-byte counter (highest byte
 first) on port 101 every 60 s. The green LED blinks until the join succeeds;
-a failed join is retried after 5 s.
+the LoRaWAN stack retries a failed join attempt on its own.
 
 The same device on the Zephyr LoRaWAN stack is [lorawan](../../lorawan).
 

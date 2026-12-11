@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 zephyr_sources_ifdef(CONFIG_RAK_RUI_API
+  RAKPword.cpp
   RAKSleep.cpp
   RAKSystem.cpp
   RAKUnifiedApi.cpp

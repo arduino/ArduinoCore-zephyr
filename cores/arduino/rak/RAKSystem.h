@@ -14,6 +14,7 @@
 
 #include <api/String.h>
 
+#include <rak/RAKPword.h>
 #include <rak/RAKSleep.h>
 
 /**
@@ -65,8 +66,7 @@ public:
 		/**
 		 * @brief Returns the CLI version.
 		 *
-		 * @return The string last set, or an empty string if none was set,
-		 *         because this core has no AT command service.
+		 * @return The string last set, or an empty string if none was set.
 		 */
 		::arduino::String get();
 
@@ -219,6 +219,7 @@ public:
 	repoInfo repoInfo;               /**< Zephyr repository version. */
 	rziVersion rziVersion;           /**< RZI version. */
 	lorawanVersion lorawanVersion;   /**< LoRaWAN stack version. */
+	RAKPword pword;                  /**< AT command port password. */
 	RAKSleep sleep;                  /**< Sleep functions. */
 };
 

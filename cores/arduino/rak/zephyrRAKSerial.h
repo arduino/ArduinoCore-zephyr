@@ -38,14 +38,14 @@ namespace rak {
 /**
  * @brief Selects which firmware service owns a serial port.
  *
- * @note This core has no AT command, protocol or pass-through service, so every
- *       port behaves as RAK_CUSTOM_MODE.
+ * @note This core has no protocol or pass-through service, so every mode
+ *       except RAK_AT_MODE behaves as RAK_CUSTOM_MODE.
  */
 enum class RAK_SERIAL_MODE : uint8_t {
-	RAK_AT_MODE,      /**< AT command mode. Not implemented; ignored. */
+	RAK_AT_MODE,      /**< RZI's AT command service owns the port. */
 	RAK_API_MODE,     /**< API mode. Not implemented; ignored. */
 	RAK_PASS_MODE,    /**< LoRa pass-through mode. Not implemented; ignored. */
-	RAK_CUSTOM_MODE,  /**< Sketch owns the port. The only behaviour here. */
+	RAK_CUSTOM_MODE,  /**< Sketch owns the port. */
 	RAK_DEFAULT_MODE, /**< Platform default. */
 };
 
@@ -87,9 +87,16 @@ public:
 	/**
 	 * @brief Configures the port and records the RUI mode.
 	 *
+	 * With RAK_AT_MODE the bytes received on the port go to RZI's AT
+	 * command service instead of read(), and its replies are written to
+	 * the port.
+	 *
 	 * @param baudrate Bits per second.
 	 * @param config   Frame format, for example @c SERIAL_8N1.
 	 * @param mode     Recorded for getMode().
+	 *
+	 * @note Only one port can be in AT mode: the last port begun with
+	 *       RAK_AT_MODE gets it.
 	 */
 	void begin(unsigned long baudrate, uint16_t config, RAK_SERIAL_MODE mode);
 
@@ -97,7 +104,7 @@ public:
 	 * @brief Configures the port as 8N1 and records the RUI mode.
 	 *
 	 * @param baudrate Bits per second.
-	 * @param mode     Recorded for getMode().
+	 * @param mode     Recorded for getMode(); see the begin() above.
 	 */
 	void begin(unsigned long baudrate, RAK_SERIAL_MODE mode);
 
@@ -118,28 +125,36 @@ public:
 	size_t printf(const char *fmt, ...) __printf_like(2, 3);
 
 	/**
-	 * @brief Locks or unlocks the AT command console.
+	 * @brief Locks or unlocks the AT command port, like
+	 *        api.system.pword.lock() and unlock().
 	 *
-	 * @param locked Ignored.
+	 * A locked port accepts only AT+PWORD and AT+LOCK; AT+PWORD=<password>
+	 * unlocks it.
+	 *
+	 * @param locked @c true to lock, @c false to unlock.
 	 */
 	void lock(bool locked);
 
 	/**
-	 * @brief Sets the AT console password.
+	 * @brief Sets the password that unlocks the AT command port, like
+	 *        api.system.pword.set().
 	 *
-	 * @param new_passwd Ignored.
-	 * @param len        Ignored.
+	 * @param new_passwd New password, 1 to 8 printable ASCII characters.
+	 * @param len        Number of characters in @p new_passwd.
 	 *
-	 * @return Always @c false, because there is no AT service to protect.
+	 * @return @c true on success, @c false if the password is invalid or
+	 *         cannot be stored.
 	 */
 	bool password(const char *new_passwd, size_t len);
 
 	/**
-	 * @brief Sets the AT console password.
+	 * @brief Sets the password that unlocks the AT command port, like
+	 *        api.system.pword.set().
 	 *
-	 * @param new_passwd Ignored.
+	 * @param new_passwd New password, 1 to 8 printable ASCII characters.
 	 *
-	 * @return Always @c false, because there is no AT service to protect.
+	 * @return @c true on success, @c false if the password is invalid or
+	 *         cannot be stored.
 	 */
 	bool password(const ::arduino::String &new_passwd);
 
@@ -155,6 +170,22 @@ public:
 
 protected:
 	virtual const struct device *getUartDevice() const = 0;
+
+	/**
+	 * @brief Passes received bytes to the AT service if this is the AT port.
+	 *
+	 * @param data Received bytes.
+	 * @param size Number of bytes.
+	 *
+	 * @return @c true if the bytes went to the AT service, @c false if they
+	 *         are for read().
+	 */
+	bool atReceive(const uint8_t *data, size_t size);
+
+	/**
+	 * @brief Takes the AT service off this port if this is the AT port.
+	 */
+	void atRelease();
 
 	RAK_SERIAL_MODE serial_mode_ = RAK_DEFAULT_MODE; /**< Mode last passed to begin(). */
 };

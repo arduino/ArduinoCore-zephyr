@@ -6,19 +6,19 @@
             "ZEPHYR_TOOLCHAIN_VARIANT": "${config:ZEPHYR_TOOLCHAIN_VARIANT}",
             "ZEPHYR_SDK_INSTALL_DIR": "${config:ZEPHYR_SDK_INSTALL_DIR}",
             // ------------------------------------ //
-            // "BOARD_ARD": "rak4631",
-            // "BOARD_WEST": "rak4631/nrf52840",
-            // "VARIANT": "rak4631_nrf52840",
-            // "BOARD_OPTIONS": ",baseboard=rak19007",
-            // "DEVICE": "nrf52840",
+            "BOARD_ARD": "rak4631",
+            "BOARD_WEST": "rak4631/nrf52840",
+            "VARIANT": "rak4631_nrf52840",
+            "BOARD_OPTIONS": ",baseboard=rak19007",
+            "DEVICE": "nrf52840",
             // ------------------------------------ //
-            "BOARD_ARD": "mps2_an386",
-            "BOARD_WEST": "mps2/an386",
-            "VARIANT": "mps2_an386",
-            "BOARD_OPTIONS": "",
-            "DEVICE": "",
+            // "BOARD_ARD": "mps2_an386",
+            // "BOARD_WEST": "mps2/an386",
+            // "VARIANT": "mps2_an386",
+            // "BOARD_OPTIONS": "",
+            // "DEVICE": "",
             // ------------------------------------ //
-            "SKETCH": "sketch/rui_api_system",
+            "SKETCH": "sketch/rui_api_serial",
             // "SKETCH": "sketch/rzi/periodical_uplink",
             // "SKETCH": "test/arduino_cpputest",
             "SKETCH_DEBUG": "false",
@@ -46,8 +46,8 @@
             "command": "extra/build.sh",
             "args": [
                 "${BOARD_ARD}",
-                // "-S", "rui-api", "opt"
-                "-S", "rui-api", "opt", "debug"
+                "-S", "rui-api", "opt"
+                // "-S", "rui-api", "opt", "debug"
                 // "-S", "zephyr-ble", "rui-api", "opt", "debug"
                 // "-S", "zephyr-ble", "rui-api", "opt"
                 // "-S", "rui-api", "opt", "cpputest"

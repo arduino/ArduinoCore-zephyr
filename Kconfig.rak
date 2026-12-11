@@ -6,8 +6,9 @@ config RAK_RUI_API
 	bool "RAK extensions to the Arduino API"
 	depends on ARDUINO_API
 	depends on RZI
-	depends on RZI_STORAGE
 	select PM_DEVICE
+	select RZI_AT
+	select RZI_STORAGE
 	default n
 	help
 	  Build the RAK additions in cores/arduino/rak and make them part of the
