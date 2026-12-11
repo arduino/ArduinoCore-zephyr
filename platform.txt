@@ -420,7 +420,7 @@ tools.pyocd.loader.format=elf
 tools.pyocd.cmd=pyocd
 tools.pyocd.upload.params.verbose=
 tools.pyocd.upload.params.quiet=
-tools.pyocd.upload.pattern="{cmd}" load --target {upload.target} {upload.artifacts.sketch}@{upload.address}
+tools.pyocd.upload.pattern="{cmd}" load --target {upload.target} "{upload.artifacts.loader}" "{upload.artifacts.sketch}@{upload.address}"
 
 tools.pyocd.bootloader.params.verbose=
 tools.pyocd.bootloader.params.quiet=
