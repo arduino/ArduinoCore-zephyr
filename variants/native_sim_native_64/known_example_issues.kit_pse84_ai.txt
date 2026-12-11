@@ -1,0 +1,10 @@
+# Copyright (c) Arduino s.r.l. and/or its affiliated companies
+# SPDX-License-Identifier: Apache-2.0
+
+# Known issues of native_sim posing as this board (see known_example_issues.txt
+# for the format).
+
+# LED_BUILTIN is D36 on this board (gpio_prt10 7), which is outside the
+# generic digital-pin-gpios range native_sim's own devicetree emulates, so
+# toggling it does not behave like the real board.
+examples/arduino-examples/examples/01.Basics/Blink
