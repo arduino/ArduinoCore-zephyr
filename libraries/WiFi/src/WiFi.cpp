@@ -207,7 +207,10 @@ int WiFiClass::begin(const char *ssid, const char *passphrase, wl_enc_type secur
 		net_mgmt_event_wait_on_iface(wifiState.sta_iface, NET_EVENT_WIFI_CONNECT_RESULT, NULL, NULL,
 									 NULL, K_FOREVER);
 	}
-	NetworkInterface::begin(blocking, NET_EVENT_WIFI_MASK);
+	// No DHCP lease can come without a connection (e.g. a wrong password)
+	if (status() == WL_CONNECTED) {
+		NetworkInterface::begin(blocking, NET_EVENT_WIFI_MASK);
+	}
 	return status();
 }
 

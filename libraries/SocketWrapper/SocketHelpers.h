@@ -30,6 +30,7 @@ protected:
 	struct net_if *netif = nullptr;
 	struct in_addr local_ip = {};
 	int dhcp();
+	struct net_if_addr_ipv4 *primaryIPv4();
 	void enable_dhcpv4_server(struct net_if *netif, const char *_netmask = "255.255.255.0");
 
 public:
@@ -53,7 +54,8 @@ public:
 	void setGatewayIP(const IPAddress gateway);
 	void setDnsServerIP(const IPAddress dns_server);
 
-	int begin(bool blocking = true, uint64_t additional_event_mask = 0);
+	int begin(bool blocking = true, uint64_t additional_event_mask = 0,
+			  unsigned long timeout = 10000);
 
 	void end();
 	virtual bool disconnect();
