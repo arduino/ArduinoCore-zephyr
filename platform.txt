@@ -203,6 +203,7 @@ recipe.output.save_file={build.project_name}.{build.variant}.{upload.extension}
 # ---------------------------------
 pluggable_discovery.required.0=builtin:serial-discovery
 pluggable_discovery.required.1=builtin:mdns-discovery
+pluggable_discovery.required.2=builtin:dfu-discovery
 pluggable_monitor.required.serial=builtin:serial-monitor
 
 
@@ -350,6 +351,32 @@ tools.dfu-util.upload.pattern={tools.patterns.flash-loader-and-sketch}
 tools.dfu-util.bootloader.params.verbose=-d
 tools.dfu-util.bootloader.params.quiet=
 
+# Boards with a loader USB DFU (DFU DETACH or 1200-bps touch) and an MCUboot USB
+# DFU (double tap). upload_port.0 is the serial port (DFU run-time interface),
+# upload_port.1 MCUboot's DFU, upload_port.2 the loader's; pid defaults to "none".
+# - Serial port: detach, then wait for the loader DFU; full image (alt 0) when
+#   the loader version differs from {version}, else the sketch (alt 1).
+# - No port: MCUboot's DFU, no wait.
+# - DFU port: full image to that device (dfu-util-port).
+tools.dfu-util.dual_dfu.detach.cmd="{path}/{cmd}" --device {upload_port.0.vid}:{upload_port.0.pid},{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -e
+tools.dfu-util.dual_dfu.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a0 -w
+tools.dfu-util.dual_dfu.sketch.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a1 -w
+tools.dfu-util.dual_dfu.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.sketch}" -a0
+tools.dfu-util.dual_dfu.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" {flash-loader-condition} {tools.dfu-util.dual_dfu.full.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" not {flash-loader-condition} {tools.dfu-util.dual_dfu.sketch.cmd}
+
+# "Burn Bootloader" with the burner app on the same boards: the burner image
+# (iap_flash.image, upload.artifacts.loader) is always uploaded in full at alt 0,
+# through MCUboot's DFU without a port, else through the loader's DFU.
+tools.dfu-util.dual_dfu.iap_flash.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.loader}" -a0 -w
+tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.loader}" -a0
+tools.dfu-util.dual_dfu.iap_flash.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.iap_flash.full.cmd}
+
+tools.dfu-util-port.path={runtime.tools.dfu-util.path}
+tools.dfu-util-port.cmd=dfu-util
+tools.dfu-util-port.upload.params.verbose=-d
+tools.dfu-util-port.upload.params.quiet=
+tools.dfu-util-port.upload.pattern="{path}/{cmd}" --device ,{upload.port.properties.vid}:{upload.port.properties.pid} -S ,{upload.port.properties.serial} -a 0 -D "{upload.artifacts.sketch}"
+
 
 #
 # PICOTOOL
@@ -438,6 +465,23 @@ tools.jlink.cmd.macosx=JLinkExe
 tools.jlink.upload.params.verbose=-v
 tools.jlink.upload.params.quiet=
 tools.jlink.upload.pattern="{path}/{cmd}" -CommanderScript "{build.path}/flasher.jlink"
+
+# "Burn Bootloader" over SWD with J-Link Commander: the
+# Commander script, which cannot take the image as an argument,
+# is a temporary file. On Windows this is done by a batch helper:
+# arduino-cli escapes the quotes inside a single 'cmd /c' argument
+# as \", which cmd.exe does not understand.
+tools.jlink.swd_flash.cmd=sh -c 'f=$(mktemp) || exit 1; printf "r\nh\nloadfile \042%s\042\nr\ng\nexit\n" "$1" > "$f"; "$2" -device "$3" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "{swd_flash.image}" "{tools.jlink.cmd}" "{bootloader.target}"
+tools.jlink.swd_flash.cmd.windows="{runtime.platform.path}/debugger/jlink_swd_flash.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{swd_flash.image}"
+# writes program.squashed.image (a binary) at program.squashed.address: a
+# squashed loader+sketch image, checked by MCUboot like a USB upload; first
+# erases program.squashed.erase ("<start> <end>" ranges, "|"-separated; on
+# Windows the .windows value, "<start> <end>" pairs separated by spaces), the
+# MCUboot trailers so no stale swap request or revert hits the image; the x
+# keeps an empty value from dropping the argument
+program.squashed.erase=
+tools.jlink.program.cmd=sh -c 'f=$(mktemp) || exit 1; { printf "r\nh\n"; IFS="|"; for r in ${1#x}; do printf "erase %s\n" "$r"; done; printf "loadfile \042%s\042 %s\nr\ng\nexit\n" "$2" "$3"; } > "$f"; "$4" -device "$5" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "x{program.squashed.erase}" "{program.squashed.image}" "{program.squashed.address}" "{tools.jlink.cmd}" "{bootloader.target}"
+tools.jlink.program.cmd.windows="{runtime.platform.path}/debugger/jlink_program.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{program.squashed.image}" {program.squashed.address} {program.squashed.erase}
 
 
 #

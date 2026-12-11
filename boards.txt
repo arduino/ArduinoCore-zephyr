@@ -752,3 +752,79 @@ native_sim.upload.tool=
 native_sim.compiler.zephyr.extra_cxxflags=-I{build.variant.path}/libstdc++/include -I{build.variant.path}/libstdc++/target
 native_sim.compiler.zephyr.common_ldflags=-fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-unwind-tables -fno-use-cxa-atexit -nostdlib -no-pie -static -Wl,--no-warn-rwx-segments -Wl,-u,__cxa_allocate_exception -Wl,--build-id=none
 native_sim.compiler.zephyr.extra_ldflags=-lstdc++ -lsupc++ -lc -lgcc
+
+##############################################################################################################
+
+nanoxllink.name=Arduino Nano XL Link
+nanoxllink.build.core=arduino
+nanoxllink.build.crossprefix=arm-zephyr-eabi-
+nanoxllink.build.compiler_path={runtime.tools.arm-zephyr-eabi-1.0.1.path}/bin/
+
+nanoxllink.menu.link_mode.dynamic=Dynamic
+nanoxllink.menu.link_mode.static=Static
+nanoxllink.menu.link_mode.static.build.link_mode=static
+nanoxllink.menu.link_mode.static.upload.extension=bin-zsk.bin
+
+nanoxllink.build.zephyr_target=arduino_nano_xl_link
+nanoxllink.build.zephyr_args=
+nanoxllink.build.zephyr_hals=hal_microchip
+nanoxllink.build.zephyr_toolchain=arm-zephyr-eabi
+nanoxllink.build.artifact=zephyr_main
+nanoxllink.build.variant=arduino_nano_xl_link_pic32ck2051sg01144
+nanoxllink.build.extra_flags=
+nanoxllink.build.board=NANO_XL_LINK
+
+# Loader and sketch squashed into one ECDSA-P256 signed MCUboot image: the
+# squash arguments and build.signing_key (the key given to extra/build.sh
+# --key) come from boards.local.txt, written by extra/build.sh.
+
+nanoxllink.vid.0=0x2341
+nanoxllink.pid.0=0x007e
+nanoxllink.upload_port.0.vid=0x2341
+nanoxllink.upload_port.0.pid=0x007e
+# MCUboot USB DFU (double tap, no valid image) and loader USB DFU (DFU DETACH or
+# 1200-bps touch; same PID as the sketch, told apart by the DFU interface),
+# listed by dfu-discovery; the dfu-util recipes use these PIDs.
+nanoxllink.upload_port.1.vid=0x2341
+nanoxllink.upload_port.1.pid=0x017e
+nanoxllink.upload_port.2.vid=0x2341
+nanoxllink.upload_port.2.pid=0x007e
+
+# Both DFUs write slot1, then MCUboot overwrites slot0 (no swap). The .dfu image
+# starts one erased sector early because swap-using-offset expects the update
+# one sector into slot1. Recipes: platform.txt, "dual_dfu".
+nanoxllink.upload.tool=dfu-util
+nanoxllink.upload.tool.default=dfu-util
+nanoxllink.upload.tool.serial=dfu-util
+nanoxllink.upload.tool.dfu=dfu-util-port
+nanoxllink.upload.protocol=
+nanoxllink.upload.transport=
+# No touch: dfu-util sends DFU DETACH on the serial port's run-time interface
+# and waits for the loader DFU. The DFU devices have no serial port, so
+# arduino-cli's wait for one would always time out (10 s).
+nanoxllink.upload.use_1200bps_touch=false
+nanoxllink.upload.wait_for_upload_port=false
+nanoxllink.upload.native_usb=true
+nanoxllink.upload.artifacts.sketch={build.path}/{build.project_name}.signed.dfu.{upload.extension}
+# Stand-ins for the port properties when no port is detected.
+nanoxllink.upload.port.properties.pid=none
+nanoxllink.upload.port.properties.serialNumber=
+nanoxllink.upload.port.properties.configuration=
+nanoxllink.tools.dfu-util.upload.pattern={tools.dfu-util.dual_dfu.pattern}
+
+nanoxllink.swd_flash.tool=jlink
+nanoxllink.bootloader.target=PIC32CK2051SG
+# Upload Using Programmer: the openocd recipe writes loader and sketch apart,
+# which a squashed image cannot boot (openocd has no PIC32CK flash driver
+# either), so write the signed squashed image to slot0 with J-Link
+nanoxllink.tools.openocd.program.pattern={tools.jlink.program.cmd}
+nanoxllink.program.squashed.image={build.path}/{build.project_name}.signed.{upload.extension}
+nanoxllink.program.squashed.address={loader.address}
+# slot0 and slot1 trailers (last 0x2000 of each 1 MiB slot, see the board dts)
+# and the slot1 image header (at 0 or one sector in), so a bad image cannot
+# fall back to a stale slot1 one through bootstrap
+nanoxllink.program.squashed.erase=0x0C0FE000 0x0C0FFFFF|0x0C1FE000 0x0C1FFFFF|0x0C100000 0x0C101FFF
+nanoxllink.program.squashed.erase.windows=0x0C0FE000 0x0C0FFFFF 0x0C1FE000 0x0C1FFFFF 0x0C100000 0x0C101FFF
+nanoxllink.iap_flash.image={runtime.platform.path}/firmwares/{build.variant}/{burner.basename}.dfu.bin
+nanoxllink.tools.dfu-util.iap_flash.cmd={tools.dfu-util.dual_dfu.iap_flash.pattern}
+
