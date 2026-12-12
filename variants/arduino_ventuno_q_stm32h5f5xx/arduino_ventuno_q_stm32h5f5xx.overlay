@@ -22,6 +22,16 @@
 	};
 };
 
+&timers15 {
+	status = "okay";
+	st,prescaler = <4>;
+
+	counter_servo: counter {
+		status = "okay";
+		label = "SERVO_COUNTER";
+	};
+};
+
 &rtc {
     status = "okay";
 
