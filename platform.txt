@@ -410,6 +410,18 @@ tools.remoteocd_network.upload.pattern="{path}/{cmd}" upload -a "{upload.port.ad
 
 
 #
+# ADAFRUIT-NRFUTIL
+#
+
+# adafruit-nrfutil must be installed manually and the executable must be in PATH.
+tools.adafruit-nrfutil.path=
+tools.adafruit-nrfutil.cmd=adafruit-nrfutil
+
+tools.adafruit-nrfutil.upload.params.verbose=--verbose
+tools.adafruit-nrfutil.upload.params.quiet=
+tools.adafruit-nrfutil.upload.pattern="{cmd}" {upload.verbose} dfu serial -pkg "{build.path}/{build.project_name}.zip" -p "{serial.port}" -b 115200
+
+#
 # PYOCD WRAPPER
 #
 
