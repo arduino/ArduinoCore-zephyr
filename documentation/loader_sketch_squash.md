@@ -43,14 +43,32 @@ partition. MCUboot verifies, installs and reverts them together.
 ### Flash layout
 
 ```mermaid
-flowchart LR
-  BP["boot partition<br/>MCUboot"]
-  subgraph S0["slot0_partition: one signed MCUboot image"]
-    direction LR
-    H["header 32 B<br/>+ layout record 16 B<br/>+ zero pad"] --> L["loader<br/>(+ 0xFF pad)"] --> S["sketch<br/>@ sketch_offset"] --> T["TLVs<br/>hash + signature"] --> F["free"] --> TR["MCUboot<br/>trailer"]
-  end
-  S1["slot1_partition<br/>staging"]
-  BP --- S0 --- S1
+block-beta
+  columns 3
+  a0["boot partition"] BP["MCUboot"]:2
+  space:3
+  a1["slot0 + 0"] H["MCUboot header (32 B)"]:2
+  a2["slot0 + 32"] R["layout record (16 B)"]:2
+  a3["slot0 + 48"] P["zero padding up to CONFIG_ROM_START_OFFSET"]:2
+  a4["slot0 + ROM_START_OFFSET"] L["loader code<br/>(+ optional 0xFF padding to erase block)"]:2
+  a5["slot0 + sketch_offset"] SK["sketch"]:2
+  a6["after the sketch"] T["TLVs: SHA-256 + ECDSA signature (≤ 512 B)"]:2
+  a7[" "] FR["free"]:2
+  a8["slot0 end"] TR["MCUboot trailer / update footer"]:2
+  space:3
+  b0["slot1 + 0"] O["one erased sector (swap-using-offset)"]:2
+  b1["slot1 + sector"] I["staged image: same layout as slot0<br/>header + record, loader, sketch, TLVs"]:2
+  b2[" "] F1["free"]:2
+  b3["slot1 end"] T1["MCUboot trailer: upgrade request (test / permanent)"]:2
+  classDef addr fill:none,stroke:none
+  classDef sig fill:#fde2e2,stroke:#c66
+  classDef code fill:#e2ecfd,stroke:#669
+  classDef meta fill:#eee,stroke:#999
+  class a0,a1,a2,a3,a4,a5,a6,a7,a8,b0,b1,b2,b3 addr
+  class H,R,P,T meta
+  class L,SK,I code
+  class TR,BP,T1 sig
+  class FR,O,F1 meta
 ```
 
 | Offset in slot0 | Size | Content | Written by |
@@ -64,6 +82,11 @@ flowchart LR
 | end of slot | trailer / update footer | MCUboot swap state | MCUboot |
 
 The header and the layout record are inside the hashed region: the signature covers them.
+
+slot1 holds an update with the same layout. With swap-using-offset MCUboot expects it one sector
+into the slot; the first sector is left erased and is used by the swap. That is why USB DFU
+uploads use `<sketch>.ino.signed.dfu.bin` (one 0xFF sector + the image), while OTA writes
+`<sketch>.ino.signed.bin` at the offset itself. The slot1 trailer carries the upgrade request.
 
 ### Layout record (`loader/sketch_layout.h`)
 
