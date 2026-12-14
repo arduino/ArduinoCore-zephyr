@@ -97,14 +97,16 @@ CONFIG_BOOT_USB_DFU_PERMANENT_DOWNLOAD=y     # MCUboot's own DFU writes PERMANEN
 
 ## Entry points
 
-| Trigger | Mechanism | Ends in |
+How the board reaches each update path.
+
+| You do | What reacts | Board ends in |
 |---|---|---|
-| Upload with a serial port (`dfu-util -e`, or 1200-bps touch) | DFU DETACH / 1200 bps → boot mode `LOADER_DFU_BOOT_MODE` (120), reset | loader USB DFU (PID `0x007E`) |
-| Upload without a port (`pid=none`) | — | MCUboot USB DFU (PID `0x017E`), board already in it |
-| Double tap of RESET (pin reset only) | `double_tap.c` → boot mode `BOOTLOADER` | MCUboot USB DFU, no timeout |
-| No bootable image in slot0 | `mcuboot_status_change()` → boot mode `BOOTLOADER`, warm reboot | MCUboot USB DFU |
-| Invalid sketch header (`CONFIG_WAIT_FOR_DFU_IF_SKETCH_IS_NOT_VALID`) | — | loader USB DFU |
-| Sketch calls `ota_sketch_ready()` + `ota_sketch_start()` | test request, cold reboot | MCUboot swap |
+| Upload while a sketch runs (serial port selected) | loader: 1200-bps touch or DFU DETACH sets boot mode `LOADER_DFU_BOOT_MODE` (120) and resets | loader USB DFU (PID `0x007E`) |
+| Upload with no port (`pid=none`) | nothing: the board must already be in MCUboot DFU (double tap) | MCUboot USB DFU (PID `0x017E`) |
+| Double tap RESET (pin reset only) | MCUboot `double_tap.c`: boot mode `BOOTLOADER` | MCUboot USB DFU, no timeout |
+| Nothing: slot0 empty or invalid | MCUboot `mcuboot_status_change()`: boot mode `BOOTLOADER`, warm reboot | MCUboot USB DFU |
+| Nothing: loader valid, sketch header invalid | loader (`CONFIG_WAIT_FOR_DFU_IF_SKETCH_IS_NOT_VALID`) | loader USB DFU |
+| Sketch calls `ota_sketch_ready()` + `ota_sketch_start()` | test request in slot1, cold reboot | MCUboot swap, then trial window |
 
 ## Boot decision (every reset)
 

@@ -57,6 +57,17 @@ flowchart TD
 
 ## Usage
 
+Arduino IDE:
+
+1. **Tools > Board**: select the board.
+2. **Tools > Programmer**: *Zephyr burner app (no programmer needed)*, or a probe
+   (*JLink*, *ARM CMSIS-DAP compatible*, *STMicroelectronics STLINK*).
+3. **Tools > Port**: the board's port, if one is shown (burner app only).
+4. **Tools > Burn Bootloader**. Wait for the LED: 1 s blink is ok, 100 ms is a failure.
+5. Upload any sketch to reinstall the loader.
+
+arduino-cli:
+
 ```sh
 arduino-cli burn-bootloader -b <fqbn> -P burner_app [-p <port>]   # no probe
 arduino-cli burn-bootloader -b <fqbn> -P jlink                     # probe
