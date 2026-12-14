@@ -151,5 +151,37 @@ flowchart LR
   so every sketch build produces a full signed image.
 - The sketch position depends on the loader size: a sketch is built for one loader build
   (`loader.bin` in `firmwares/<variant>/`).
-- Uploads always carry the whole image; the loader DFU can skip rewriting the loader range when
-  slot1 already holds the same loader (see [MCUboot update flows](mcuboot_update_flows.md)).
+- Uploads always carry the whole image; the loader DFU can avoid rewriting the loader range,
+  see below.
+
+### Sketch-only or full upload
+
+The upload file is always the full signed image. What changes is how much of it is written:
+
+```mermaid
+flowchart TD
+  U(["arduino-cli upload"]) --> P{"board port?"}
+  P -- "none: board in MCUboot DFU" --> FULL0["MCUboot DFU<br/>full image into slot1"]
+  P -- "DFU port" --> FULL
+  P -- "serial port" --> V{"port property configuration<br/>== core version?"}
+  V -- "no: loader changed" --> FULL["loader DFU, alt 0 complete_image<br/>full image into slot1"]
+  V -- "yes: same loader" --> SK["loader DFU, alt 1 sketch<br/>loader range skipped if slot0 and slot1<br/>SHA-256 TLVs match, else written"]
+  FULL0 --> M["MCUboot verifies the whole image<br/>and installs it"]
+  FULL --> M
+  SK --> M
+```
+
+- **Host decision** (`platform.txt`, `flash-loader-condition`): the running image reports its
+  build version as the USB configuration string (`APP_BUILD_VERSION`,
+  `cores/arduino/usb_device_descriptor.c`), which port discovery exposes as
+  `upload.port.properties.configuration`. Equal to the core `{version}`: the board runs the same
+  loader, upload the sketch alternate. Different (or unknown): upload the complete image.
+- **Loader side** (`loader/dfu_flash_updates.c`): the sketch alternate receives the whole image.
+  It skips the loader range (header to `sketch_offset`) when the incoming layout matches the
+  running loader and the SHA-256 TLV of the slot0 image equals the one in slot1: after a USB
+  update MCUboot copies slot1 to slot0 and leaves it there, so slot1 already holds that loader.
+  Otherwise (after an OTA swap, an erased or scrambled slot1) the whole image is written. The
+  skipped bytes are not checked against the stream.
+- **No shortcut on the MCUboot side:** MCUboot always hashes and verifies the whole image, so a
+  wrong decision costs time, never a bad boot: an image that does not verify is erased and the
+  previous one keeps running.
