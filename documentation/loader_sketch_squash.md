@@ -1,10 +1,46 @@
 # Loader + sketch squashing
 
+## MCUboot slots in Zephyr
+
+MCUboot runs from the boot partition and boots an image from the **primary slot**. An update is
+written to the **secondary slot** and installed by MCUboot at the next boot
+([MCUboot design: image slots](https://docs.mcuboot.com/design.html#image-slots)). In Zephyr the
+slots are devicetree `fixed-partitions` with the labels `boot_partition`, `slot0_partition`
+(primary), `slot1_partition` (secondary) and, for swap-using-scratch, `scratch_partition`; the
+application is linked into `slot0_partition` (`zephyr,code-partition`)
+([MCUboot on Zephyr](https://docs.mcuboot.com/readme-zephyr.html),
+[Zephyr DFU](https://docs.zephyrproject.org/latest/services/device_mgmt/dfu.html)).
+
+Each image starts with an MCUboot header (`CONFIG_ROM_START_OFFSET` reserved by the application)
+and ends with TLVs (hash, signature); MCUboot keeps its swap state in a trailer at the end of each
+slot ([image trailer](https://docs.mcuboot.com/design.html#image-trailer)).
+
+The upgrade mode is chosen in the variant's `sysbuild.conf`
+([sysbuild](https://docs.zephyrproject.org/latest/build/sysbuild/index.html)):
+
+| `SB_CONFIG_MCUBOOT_MODE_*` | Slots | Update | Revert |
+|---|---|---|---|
+| `SWAP_USING_OFFSET` | primary + secondary (image one sector into the secondary) | swap, sector by sector | yes |
+| `SWAP_USING_MOVE` | primary (one extra sector) + secondary | swap, moving the primary up first | yes |
+| `SWAP_SCRATCH` | primary + secondary + scratch | swap through the scratch area | yes |
+| `OVERWRITE_ONLY` | primary + secondary | copy secondary over primary | no |
+| `DIRECT_XIP[_WITH_REVERT]` | two equal slots, each linked for its own address | boot the newer slot in place | optional |
+| `RAM_LOAD[_WITH_REVERT]` | two slots | copy the newer image to RAM, run there | optional |
+| `SINGLE_APP` / `FIRMWARE_UPDATER` | primary only (+ updater) | done by MCUboot's serial/USB recovery or an updater app | no |
+
+Other options that shape the slots: `SB_CONFIG_BOOT_SIGNATURE_TYPE_*` (key type, see
+[MCUboot signing key](mcuboot_signing_key.md)), `CONFIG_BOOT_MAX_IMG_SECTORS` (sectors per slot),
+`CONFIG_UPDATEABLE_IMAGE_NUMBER` (image pairs), `CONFIG_BOOT_BOOTSTRAP` (fill an empty primary from
+the secondary). The core's boards use swap-using-offset (see
+[MCUboot update flows](mcuboot_update_flows.md)).
+
+## Squashed image
+
 On MCUboot boards (`CONFIG_USE_LOADER_AND_BINARY_SQUASHED`) the loader and the sketch are one
 signed MCUboot image in `slot0_partition`, instead of a loader partition plus a `user_sketch`
 partition. MCUboot verifies, installs and reverts them together.
 
-## Flash layout
+### Flash layout
 
 ```mermaid
 flowchart LR
@@ -29,7 +65,7 @@ flowchart LR
 
 The header and the layout record are inside the hashed region: the signature covers them.
 
-## Layout record (`loader/sketch_layout.h`)
+### Layout record (`loader/sketch_layout.h`)
 
 | Field | Meaning |
 |---|---|
@@ -42,7 +78,7 @@ At boot `retrieve_flash_info()` reads it from slot0, checks it (offset inside th
 erase size, block count within the slot, valid flag) and fills `sketch_layout`. An invalid record
 leaves no sketch offset: the sketch header is not found and the loader reports the error.
 
-## Build
+### Build
 
 ```mermaid
 flowchart LR
@@ -69,7 +105,7 @@ flowchart LR
   boundary (`align_flag = 2`). Needs `CONFIG_LINKER_LAST_SECTION_ID=n`; an already aligned image
   still gets one full block.
 
-## Consequences
+### Consequences
 
 - One hash and signature for loader + sketch: any byte change in either needs a new signature,
   so every sketch build produces a full signed image.
