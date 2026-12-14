@@ -139,7 +139,7 @@ public:
 	 * @brief Sets the password that unlocks the AT command port, like
 	 *        api.system.pword.set().
 	 *
-	 * @param new_passwd New password, 1 to 8 printable ASCII characters.
+	 * @param new_passwd New password, 1 to 8 printable ASCII characters except '?'.
 	 * @param len        Number of characters in @p new_passwd.
 	 *
 	 * @return @c true on success, @c false if the password is invalid or
@@ -151,7 +151,7 @@ public:
 	 * @brief Sets the password that unlocks the AT command port, like
 	 *        api.system.pword.set().
 	 *
-	 * @param new_passwd New password, 1 to 8 printable ASCII characters.
+	 * @param new_passwd New password, 1 to 8 printable ASCII characters except '?'.
 	 *
 	 * @return @c true on success, @c false if the password is invalid or
 	 *         cannot be stored.

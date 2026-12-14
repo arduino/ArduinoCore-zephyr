@@ -31,7 +31,7 @@ int rak_pword_get(char *buf, size_t size);
 /**
  * @brief Stores a new AT port password in flash and gives it to the AT service.
  *
- * @param pword 1 to RAK_PWORD_MAX_LEN printable ASCII characters.
+ * @param pword 1 to RAK_PWORD_MAX_LEN printable ASCII characters except '?'.
  *
  * @retval 0       Success.
  * @retval -EINVAL Invalid @p pword.

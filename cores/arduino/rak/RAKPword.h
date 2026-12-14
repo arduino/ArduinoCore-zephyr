@@ -31,7 +31,7 @@ public:
 	/**
 	 * @brief Sets the password that unlocks the AT command port.
 	 *
-	 * @param passwd New password, 1 to 8 printable ASCII characters.
+	 * @param passwd New password, 1 to 8 printable ASCII characters except '?'.
 	 * @param len    Number of characters in @p passwd.
 	 *
 	 * @return @c true on success, @c false if the password is invalid or
@@ -45,7 +45,7 @@ public:
 	/**
 	 * @brief Sets the password that unlocks the AT command port.
 	 *
-	 * @param passwd New password, 1 to 8 printable ASCII characters.
+	 * @param passwd New password, 1 to 8 printable ASCII characters except '?'.
 	 *
 	 * @return @c true on success, @c false if the password is invalid or
 	 *         cannot be stored.

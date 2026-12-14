@@ -49,6 +49,7 @@ TEST(RakPword, rejects_invalid) {
 	CHECK_FALSE(api.system.pword.set(""));
 	CHECK_FALSE(api.system.pword.set("123456789"));
 	CHECK_FALSE(api.system.pword.set("tab\there"));
+	CHECK_FALSE(api.system.pword.set("ab?cd"));
 	CHECK_FALSE(api.system.pword.set(embedded_nul, sizeof(embedded_nul)));
 	CHECK_FALSE(api.system.pword.set(nullptr, 4));
 

@@ -57,7 +57,8 @@ int rak_pword_set(const char *pword) {
 	for (size_t i = 0; i < len; i++) {
 		unsigned char c = (unsigned char)pword[i];
 
-		if (c < 0x20 || c > 0x7e) {
+		/* AT+PWORD cannot send a '?' */
+		if (c < 0x20 || c > 0x7e || c == '?') {
 			return -EINVAL;
 		}
 	}

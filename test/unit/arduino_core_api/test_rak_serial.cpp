@@ -169,6 +169,30 @@ TEST(RakSerialAt, pword_command_is_stored) {
 	STRCMP_EQUAL("8765", buf);
 }
 
+TEST(RakSerialAt, pword_refuses_question_mark) {
+	char buf[RAK_PWORD_MAX_LEN + 1];
+
+	port.begin(115200, rak::RAK_AT_MODE);
+	CHECK_TRUE(port.password(String("1234")));
+	CHECK_FALSE(port.password(String("ab?cd")));
+
+	command("AT+PWORD=ab?cd\r");
+	STRCMP_CONTAINS("AT_ERROR", port.out);
+
+	LONGS_EQUAL(0, rak_pword_get(buf, sizeof(buf)));
+	STRCMP_EQUAL("1234", buf);
+
+	// The refused password does not unlock, the previous one still does
+	port.lock(true);
+	command("AT+PWORD=ab?cd\r");
+	STRCMP_CONTAINS("AT_ERROR", port.out);
+	command("AT+PWORD=?\r");
+	STRCMP_CONTAINS("AT_ERROR", port.out);
+	command("AT+PWORD=1234\r");
+	command("AT+PWORD=?\r");
+	STRCMP_CONTAINS("AT+PWORD=1234", port.out);
+}
+
 TEST(RakSerialAt, end_releases_the_port) {
 	at_uart.begin(115200, rak::RAK_AT_MODE);
 	at_uart.end();
