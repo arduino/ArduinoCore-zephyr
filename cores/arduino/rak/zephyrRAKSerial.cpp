@@ -55,6 +55,17 @@ void rak::ZephyrRAKSerial::begin(unsigned long baudrate, uint16_t config, RAK_SE
 	}
 
 	begin(baudrate, config);
+
+	/* A USB port is already started, so begin() keeps its unread bytes. Drop
+	 * them: a full buffer stops RX until read() makes room.
+	 */
+	if (at_port == this) {
+		for (int i = 0; i < CONFIG_ARDUINO_API_SERIAL_BUFFER_SIZE; i++) {
+			if (read() == -1) {
+				break;
+			}
+		}
+	}
 }
 
 void rak::ZephyrRAKSerial::begin(unsigned long baudrate, RAK_SERIAL_MODE mode) {

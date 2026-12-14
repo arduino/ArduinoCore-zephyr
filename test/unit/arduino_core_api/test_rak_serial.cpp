@@ -31,6 +31,10 @@ public:
 		return size;
 	}
 
+	int read() override {
+		return -1;
+	}
+
 	unsigned long last_baudrate = 0;
 	uint16_t last_config = 0;
 	char out[300] = {};
@@ -66,10 +70,20 @@ public:
 		return size;
 	}
 
+	// Takes one of the bytes received before begin()
+	int read() override {
+		if (unread == 0) {
+			return -1;
+		}
+		unread--;
+		return 'x';
+	}
+
 	bool type(const char *line) {
 		return atReceive(reinterpret_cast<const uint8_t *>(line), strlen(line));
 	}
 
+	size_t unread = 0;
 	const char *pending = nullptr;
 	char out[512] = {};
 	size_t len = 0;
@@ -141,6 +155,14 @@ TEST(RakSerialAt, bytes_pending_at_begin_reach_the_service) {
 	port.begin(115200, rak::RAK_AT_MODE);
 	delay(100);
 	STRCMP_CONTAINS("OK", port.out);
+}
+
+// A USB port is started before setup(), so its begin() keeps the unread bytes;
+// a full buffer stops RX until read() makes room
+TEST(RakSerialAt, begin_discards_unread_bytes) {
+	port.unread = 3;
+	port.begin(115200, rak::RAK_AT_MODE);
+	LONGS_EQUAL(0, port.unread);
 }
 
 TEST(RakSerialAt, lock_and_password) {

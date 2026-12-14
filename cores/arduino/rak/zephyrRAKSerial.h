@@ -85,11 +85,18 @@ public:
 	virtual size_t write(const uint8_t *buffer, size_t size) = 0;
 
 	/**
+	 * @brief Reads one received byte. Implemented by the deriving class.
+	 *
+	 * @return The byte, or -1 if there is none.
+	 */
+	virtual int read() = 0;
+
+	/**
 	 * @brief Configures the port and records the RUI mode.
 	 *
 	 * With RAK_AT_MODE the bytes received on the port go to RZI's AT
 	 * command service instead of read(), and its replies are written to
-	 * the port.
+	 * the port. Bytes received before and not read yet are dropped.
 	 *
 	 * @param baudrate Bits per second.
 	 * @param config   Frame format, for example @c SERIAL_8N1.
