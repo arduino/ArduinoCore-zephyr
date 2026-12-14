@@ -37,8 +37,13 @@ echo "MCUboot $url @ $rev"
 
 [ -d "$MCUBOOT_DIR/.git" ] || git init -q "$MCUBOOT_DIR"
 cd "$MCUBOOT_DIR"
-git cat-file -e "$rev^{commit}" 2> /dev/null || git fetch -q --depth 1 "$url" "$rev"
-git checkout -q --force "$rev"
+# a fetched tag or branch is not stored locally: check out FETCH_HEAD
+if git cat-file -e "$rev^{commit}" 2> /dev/null ; then
+	git checkout -q --force "$rev"
+else
+	git fetch -q --depth 1 "$url" "$rev"
+	git checkout -q --force FETCH_HEAD
+fi
 git clean -q -fdx -e /target # the cargo build tree is a cache
 git submodule -q update --init --depth 1 ext/mbedtls-3.6.0
 

@@ -68,7 +68,18 @@ static bool reset_by_button(void) {
 #elif defined(CONFIG_HWINFO)
 	uint32_t cause;
 
-	return hwinfo_get_reset_cause(&cause) == 0 && (cause & RESET_PIN) != 0;
+	/* STM32 also flags the reset pin for software, watchdog and power-on
+	 * resets: those come with their own cause bit, so exclude them. The
+	 * flags add up across resets until cleared, so clear them here. */
+	const uint32_t not_button =
+		RESET_SOFTWARE | RESET_WATCHDOG | RESET_POR | RESET_BROWNOUT | RESET_LOW_POWER_WAKE;
+
+	if (hwinfo_get_reset_cause(&cause) != 0) {
+		return false;
+	}
+	(void)hwinfo_clear_reset_cause();
+
+	return (cause & RESET_PIN) != 0 && (cause & not_button) == 0;
 #else
 	return true;
 #endif
