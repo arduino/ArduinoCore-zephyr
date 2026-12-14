@@ -104,6 +104,9 @@ public:
 	 *
 	 * @note Only one port can be in AT mode: the last port begun with
 	 *       RAK_AT_MODE gets it.
+	 *
+	 * @note A begin() without a mode does not take the port back from the AT
+	 *       service. Call end() first, or pass another mode.
 	 */
 	void begin(unsigned long baudrate, uint16_t config, RAK_SERIAL_MODE mode);
 

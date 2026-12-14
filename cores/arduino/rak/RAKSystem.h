@@ -66,7 +66,7 @@ public:
 		/**
 		 * @brief Returns the CLI version.
 		 *
-		 * @return The string last set, or an empty string if none was set.
+		 * @return The string last set, or the RZI version if none was set.
 		 */
 		::arduino::String get();
 

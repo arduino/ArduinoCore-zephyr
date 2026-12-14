@@ -241,6 +241,11 @@ TEST(RakSerialAt, end_releases_the_port) {
 	at_uart.end();
 	CHECK_FALSE(at_uart.type("AT\r"));
 	CHECK(at_uart.getMode() == rak::RAK_CUSTOM_MODE);
+
+	// A begin() without a mode keeps it released
+	at_uart.begin(115200);
+	CHECK_FALSE(at_uart.type("AT\r"));
+	CHECK(at_uart.getMode() == rak::RAK_CUSTOM_MODE);
 }
 
 TEST(RakSerialAt, last_begun_port_takes_the_service) {

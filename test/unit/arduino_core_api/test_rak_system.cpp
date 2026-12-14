@@ -47,7 +47,7 @@ TEST(RakSystem, set_rejects_invalid_strings) {
 TEST(RakSystem, defaults_then_set) {
 	STRCMP_EQUAL("ARDUINO_ZEPHYR_" KERNEL_VERSION_STRING "_" CONFIG_BOARD,
 				 api.system.firmwareVersion.get().c_str());
-	STRCMP_EQUAL("", api.system.cliVersion.get().c_str());
+	STRCMP_EQUAL(RZI_VERSION_STRING, api.system.cliVersion.get().c_str());
 	STRCMP_EQUAL(CONFIG_BOARD, api.system.modelId.get().c_str());
 
 	CHECK_TRUE(api.system.firmwareVer.set("1.2.3"));
