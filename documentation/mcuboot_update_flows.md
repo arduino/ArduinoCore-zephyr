@@ -97,7 +97,18 @@ CONFIG_BOOT_USB_DFU_PERMANENT_DOWNLOAD=y     # MCUboot's own DFU writes PERMANEN
 
 ## Entry points
 
-How the board reaches each update path.
+| I want to… | Do this | What happens |
+|---|---|---|
+| Upload a sketch | Select the port, click Upload | The board resets into the loader and receives the sketch |
+| Install a new loader (after a core update) | Click Upload as usual | The IDE sees a different loader version on the board and sends loader + sketch together ([details](loader_sketch_squash.md#sketch-only-or-full-upload)) |
+| Upload when no port shows up | Double tap RESET, then Upload with no port selected | The board waits in the bootloader until the upload arrives |
+| Recover a board that does not start | Double tap RESET, then Upload | The bootloader rewrites loader + sketch |
+| Update over the network | The sketch calls `ota_sketch_ready()` then `ota_sketch_start()` | The board reboots into the new sketch and goes back to the old one if it is not confirmed |
+
+If the flash holds no valid image, the board stays in the bootloader by itself: just upload.
+To replace the bootloader itself see [Burn Bootloader](burn_bootloader.md).
+
+### Details
 
 | You do | What reacts | Board ends in |
 |---|---|---|
