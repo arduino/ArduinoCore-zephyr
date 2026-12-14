@@ -28,13 +28,15 @@ written in the slot1 trailer selects how:
 
 ## Bootstrap and swap in one build
 
-MCUboot documents the upgrade strategy as a build-time choice: *"The bootloader supports either
-swap- or overwrite-based image upgrades, but must be configured at build time to choose one of
-these two strategies"* (`docs/design.md`, *Image slots*). `CONFIG_BOOT_BOOTSTRAP` is documented
-only as initializing an erased primary slot. Read literally, a swap build never overwrites.
+The MCUboot documentation presents swap and overwrite as two upgrade strategies, one of which is
+selected at build time ([image slots](https://docs.mcuboot.com/design.html#image-slots)).
+`CONFIG_BOOT_BOOTSTRAP` is described as a way to fill an empty primary slot from the secondary
+one.
 
-The code allows more. With `MCUBOOT_BOOTSTRAP` in a swap build, `boot_perform_update()`
-(`boot/bootutil/src/loader.c`) picks the strategy **per update, at runtime**:
+In a swap build with bootstrap enabled, MCUboot can also overwrite. Before installing an update,
+`boot_perform_update()` (`boot/bootutil/src/loader.c`) checks the primary slot: if it is valid,
+MCUboot swaps the two images; if it is empty or not valid, MCUboot copies the secondary image
+over it.
 
 ```c
 #elif defined(MCUBOOT_BOOTSTRAP)
@@ -46,9 +48,11 @@ The code allows more. With `MCUBOOT_BOOTSTRAP` in a swap build, `boot_perform_up
     }
 ```
 
-`boot_validate_slot()` calls `boot_image_check_hook()` (`CONFIG_BOOT_IMAGE_ACCESS_HOOKS`). The
-core's hook (`loader/mcuboot_hooks/boot_hooks.c`) reports slot0 as invalid while slot1 carries a
-permanent request, so MCUboot takes the copy branch. No MCUboot source is patched.
+The core uses this to give each kind of update the behaviour it needs. `boot_validate_slot()`
+calls `boot_image_check_hook()` (`CONFIG_BOOT_IMAGE_ACCESS_HOOKS`), and the core's hook
+(`loader/mcuboot_hooks/boot_hooks.c`) reports the primary slot as not valid while a permanent
+request is pending in slot1. A permanent update (USB upload) is therefore copied, and a test
+update (OTA) is still swapped and can be reverted. MCUboot itself is not modified.
 
 ```mermaid
 flowchart TD
@@ -60,27 +64,27 @@ flowchart TD
   OK -- "no / erased" --> C
 ```
 
-Why it is safe:
+This stays safe because:
 
-- **Slot1 is validated first.** The secondary image's hash and signature are checked before
-  `boot_perform_update()`; a bad upload is erased with its trailer, the hook stops matching, and
-  slot0 boots unchanged. The hook only lies about slot0, never about slot1.
-- **The copy clears the condition.** `boot_copy_image()` writes the slot0 trailer (`image_ok`,
-  `copy_done`) and erases the slot1 trailer at the end. Next boot: no request, slot0 is checked
-  normally.
-- **Interrupted copy resumes.** Power loss mid-copy leaves the request in slot1: the next boot
-  copies again from the start. Swap-using-offset: `boot_copy_image()` handles the one-sector
-  offset of the secondary image (`swap_offset.c`, under `MCUBOOT_BOOTSTRAP`).
-- **Reverts are not mistaken for permanent requests.** swap-move starts a revert by writing magic
-  and `image_ok` in slot1 (`fixup_revert()`) without a swap type. The hook requires
+- **The new image is checked first.** MCUboot verifies the hash and signature of slot1 before
+  `boot_perform_update()`. An invalid upload is erased together with its trailer, the hook no
+  longer matches, and the running image keeps booting.
+- **The request is cleared after the copy.** `boot_copy_image()` writes the slot0 trailer
+  (`image_ok`, `copy_done`) and erases the slot1 trailer at the end, so on the next boot the
+  primary slot is checked as usual.
+- **An interrupted copy is repeated.** After a power loss the request is still in the slot1
+  trailer, and the next boot copies the image again. With swap-using-offset, `boot_copy_image()`
+  takes the one-sector offset of the secondary image into account (`swap_offset.c`).
+- **Reverts keep working.** swap-move starts a revert by writing `magic` and `image_ok` in the
+  slot1 trailer (`fixup_revert()`) without a swap type. The hook reacts only to
   `swap_type == BOOT_SWAP_TYPE_PERM`, which only `boot_set_pending()` writes.
-- **Torn trailer.** A copy interrupted between its last trailer writes leaves slot0 with magic but
-  neither `image_ok` nor `copy_done`: MCUboot boots it for good but it reads as unconfirmed.
-  `mcuboot_confirm.c` confirms it at `APPLICATION` init (no `copy_done` → not revertable).
-  Upstream fix of the write order: mcu-tools/mcuboot#2976.
+- **A partly written trailer is handled.** If power is lost between the last trailer writes,
+  slot0 has `magic` but neither `image_ok` nor `copy_done`: the image boots but looks
+  unconfirmed. `mcuboot_confirm.c` confirms it at `APPLICATION` init (no `copy_done`, so it
+  cannot be reverted). The write order is also being fixed upstream (mcu-tools/mcuboot#2976).
 
-Cost: +616 B of MCUboot on the XL Link. Gain: a USB upload copies once (≈5 s from end of download
-to loader running) instead of a three-way swap.
+The hook adds about 600 bytes to MCUboot. In exchange, a USB upload is a single copy instead of a
+full swap, and the board runs the new sketch about 5 seconds after the download ends.
 
 Configuration (`mcuboot/boards/<board>.conf` + variant `sysbuild.conf`):
 
