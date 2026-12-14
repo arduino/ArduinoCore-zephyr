@@ -10,8 +10,9 @@
 #include <zephyr/drivers/watchdog.h>
 #include <zephyr/logging/log.h>
 #if defined(CONFIG_LOADER_TRIAL_WINDOW_MS) && (CONFIG_LOADER_TRIAL_WINDOW_MS > 0)
-#include <zephyr/dfu/mcuboot.h>
 #include <zephyr/sys/reboot.h>
+#include <zephyr/logging/log_ctrl.h>
+#include "mcuboot_confirm.h"
 #endif
 LOG_MODULE_REGISTER(watchdog_feeding);
 
@@ -56,9 +57,11 @@ static void watchdog_feed_thread(void *p1, void *p2, void *p3) {
 	 * MCUboot swaps the previous image back on the reboot. */
 	const int64_t deadline = k_uptime_get() + CONFIG_LOADER_TRIAL_WINDOW_MS;
 
-	while (!boot_is_img_confirmed()) {
+	/* A trailer read error leaves the window: never reboot what may not revert. */
+	while (mcuboot_test_image() > 0) {
 		if (k_uptime_get() >= deadline) {
 			LOG_WRN("Test image not confirmed, reverting");
+			LOG_PANIC();
 			sys_reboot(SYS_REBOOT_WARM);
 		}
 		wdt_feed(wdt_dev, wdt_channel_id);

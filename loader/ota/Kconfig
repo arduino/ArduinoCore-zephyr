@@ -31,6 +31,7 @@ config OTA_BACKEND_FS
 config OTA_BACKEND_MCUBOOT
 	bool "MCUboot secondary slot"
 	depends on BOOTLOADER_MCUBOOT
+	depends on $(dt_nodelabel_exists,slot1_partition)
 	select FLASH_MAP
 	select STREAM_FLASH
 	# MCUBOOT_IMG_MANAGER is the image manager choice's default.
