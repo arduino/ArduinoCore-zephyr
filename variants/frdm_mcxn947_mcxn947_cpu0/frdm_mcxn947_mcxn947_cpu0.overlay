@@ -83,7 +83,8 @@
 		/*
 		 * pwm-pin-gpios entries are paired with pwms entries by index.
 		 * D12/D13 are also SPI MISO/SCK, so analogWrite() on them can't be
-		 * used together with SPI in the same sketch.
+		 * used together with SPI in the same sketch. D9/D6 drive the active-low
+		 * LED_RED/LED_BLUE, so a higher duty cycle makes the LED dimmer.
 		 *
 		 * D10 (CT0_MAT3) is not exposed: a CTimer reserves one of its four
 		 * match channels as the period channel, so only three of ctimer0's
@@ -136,4 +137,28 @@
 		zephyr,resolution = <12>;
 		zephyr,input-positive = <MCUX_LPADC_CH0B>;  /* A1, J4 pin 4 */
 	};
+};
+
+/*
+ * The timer drivers apply the "default" pinctrl state when analogWrite() first
+ * initializes them. Point it at an empty group so that only the pin being
+ * written is muxed, through its entry in the per-channel "arduino" state;
+ * otherwise analogWrite() on D9 would also take D12/D13 (SPI MISO/SCK) away
+ * from SPI. NXP pinctrl needs a phandle here, so "pinctrl-0 = <>" can't be used.
+ */
+&pinctrl {
+	pinmux_arduino_pwm_none: pinmux_arduino_pwm_none {
+	};
+};
+
+&ctimer0_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
+};
+
+&ctimer1_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
+};
+
+&ctimer3_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
 };
