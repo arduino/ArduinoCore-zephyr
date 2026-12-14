@@ -33,13 +33,12 @@ static inline int init_eth_clock() {
 }
 
 int EthernetClass::begin(uint8_t *mac, unsigned long timeout, unsigned long responseTimeout) {
-	(void)timeout;
 	(void)responseTimeout;
 	if (hardwareStatus() != EthernetOk) {
 		return 0;
 	}
 	setMACAddress(mac);
-	return NetworkInterface::begin();
+	return NetworkInterface::begin(true, 0, timeout);
 }
 
 int EthernetClass::maintain() {

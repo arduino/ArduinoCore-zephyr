@@ -49,3 +49,9 @@ configdefault NET_STATISTICS_VPN
 	default n if USE_NETWORK_LED_TRACKER
 configdefault NET_STATISTICS_QUIC
 	default n if USE_NETWORK_LED_TRACKER
+
+# The DHCPv4 client waits a random time, up to this many seconds, before the
+# first DISCOVER (RFC 2131 4.4.1): keep it at the lowest value allowed, so
+# that the lease is bound well within the timeout of a blocking begin().
+configdefault NET_DHCPV4_INITIAL_DELAY_MAX
+	default 2 if NET_DHCPV4
