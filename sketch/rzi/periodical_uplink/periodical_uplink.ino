@@ -51,10 +51,8 @@ static bool ready;
  * on_event() runs on the RZI dispatcher thread: it only records the
  * events, and setup()/loop() print them from the sketch thread.
  */
-static atomic_t stack_ready;
-static atomic_t join_done;
 static atomic_t joined;
-static atomic_t join_error;
+static atomic_t join_fail_pending;
 
 /* TX event state */
 static struct rzi_lorawan_tx_result tx_event;
@@ -65,15 +63,11 @@ static struct {
 	uint8_t port;
 	size_t size;
 	int16_t rssi_dbm;
-	int8_t snr_quarter_db;
+	int8_t snr_db;
 	uint8_t data[242];
 } dl_event;
 
 static atomic_t dl_pending;
-
-/* Error event */
-static atomic_t error_event;
-static atomic_t error_pending;
 
 /* Blinks the LED on the system workqueue until the join completes */
 static struct k_work_delayable blink_work;
@@ -91,26 +85,15 @@ static void on_event(const struct rzi_lorawan_event *event, void *user_data) {
 	ARG_UNUSED(user_data);
 
 	switch (event->type) {
-	case RZI_LORAWAN_EVENT_READY:
-		atomic_set(&stack_ready, 1);
-		break;
-	case RZI_LORAWAN_EVENT_STATE_CHANGED:
-		if (event->state == RZI_LORAWAN_STATE_READY) {
-			atomic_set(&stack_ready, 1);
-		}
-		break;
 	case RZI_LORAWAN_EVENT_JOINED:
 		atomic_set(&joined, 1);
-		atomic_set(&join_done, 1);
 		break;
-	case RZI_LORAWAN_EVENT_JOIN_FAILED:
-		atomic_set(&join_error, event->error);
-		atomic_set(&joined, 0);
-		atomic_set(&join_done, 1);
+	case RZI_LORAWAN_EVENT_JOINFAIL:
+		atomic_set(&join_fail_pending, 1);
 		break;
 	case RZI_LORAWAN_EVENT_TXDONE:
 		if (!atomic_get(&tx_pending)) {
-			tx_event = event->tx;
+			tx_event = event->txdone;
 			atomic_set(&tx_pending, 1);
 		}
 		break;
@@ -119,16 +102,12 @@ static void on_event(const struct rzi_lorawan_event *event, void *user_data) {
 			dl_event.port = event->downlink.port;
 			dl_event.size = MIN(event->downlink.size, sizeof(dl_event.data));
 			dl_event.rssi_dbm = event->downlink.rssi_dbm;
-			dl_event.snr_quarter_db = event->downlink.snr_quarter_db;
+			dl_event.snr_db = event->downlink.snr_db;
 			if (dl_event.size) {
 				memcpy(dl_event.data, event->downlink.data, dl_event.size);
 			}
 			atomic_set(&dl_pending, 1);
 		}
-		break;
-	case RZI_LORAWAN_EVENT_ERROR:
-		atomic_set(&error_event, event->error);
-		atomic_set(&error_pending, 1);
 		break;
 	default:
 		break;
@@ -140,7 +119,7 @@ static const struct rzi_lorawan_callbacks callbacks = {
 	.user_data = NULL,
 };
 
-static const char *tx_status_str(enum rzi_lorawan_tx_status status) {
+static const char *tx_status_str(enum rzi_lorawan_event_txdone_status status) {
 	switch (status) {
 	case RZI_LORAWAN_EVENT_TXDONE_SENT:
 		return "sent";
@@ -182,6 +161,10 @@ static bool check(const char *what, int rc, const char *value = NULL) {
 }
 
 static void print_pending_events(void) {
+	if (atomic_cas(&join_fail_pending, 1, 0)) {
+		Serial.println("Join attempt failed, the stack retries");
+	}
+
 	if (atomic_get(&tx_pending)) {
 		Serial.print("Uplink ");
 		Serial.print(tx_status_str(tx_event.status));
@@ -201,7 +184,7 @@ static void print_pending_events(void) {
 		Serial.print(" bytes, RSSI ");
 		Serial.print(dl_event.rssi_dbm);
 		Serial.print(" dBm, SNR ");
-		Serial.print(dl_event.snr_quarter_db / 4.0f, 2);
+		Serial.print(dl_event.snr_db);
 		Serial.println(" dB");
 		for (size_t i = 0; i < dl_event.size; i++) {
 			if (dl_event.data[i] < 0x10) {
@@ -215,31 +198,17 @@ static void print_pending_events(void) {
 		}
 		atomic_set(&dl_pending, 0);
 	}
-
-	if (atomic_cas(&error_pending, 1, 0)) {
-		Serial.print("Error: ");
-		Serial.println(rzi_err_str((int)atomic_get(&error_event)));
-	}
 }
 
 static bool request_join(void) {
-	atomic_set(&joined, 0);
-	atomic_set(&join_done, 0);
-
-	int rc = rzi_lorawan_join(1, 0, RZI_LORAWAN_JOIN_INTERVAL_DEFAULT, 0);
-	if (!check("Join request", rc)) {
+	if (!check("Join request", rzi_lorawan_join())) {
 		return false;
 	}
 
 	Serial.println("Joining");
-	while (!atomic_get(&join_done)) {
+	while (!atomic_get(&joined)) {
 		print_pending_events();
 		delay(100);
-	}
-	if (!atomic_get(&joined)) {
-		Serial.print("Join failed: ");
-		Serial.println(rzi_err_str((int)atomic_get(&join_error)));
-		return false;
 	}
 	return true;
 }
@@ -261,35 +230,22 @@ void setup() {
 		!check("AppKey", rzi_lorawan_set_app_key(app_key, sizeof(app_key))) ||
 		!check("GenAppKey", rzi_lorawan_set_gen_app_key(gen_app_key, sizeof(gen_app_key))) ||
 		!check("Activation", rzi_lorawan_set_activation(RZI_LORAWAN_ACTIVATION_OTAA), "OTAA") ||
-		!check("LoRaWAN init", rzi_lorawan_init(LORAWAN_REGION), STRINGIFY(LORAWAN_REGION))) {
+		!check("Region", rzi_lorawan_set_region(LORAWAN_REGION), STRINGIFY(LORAWAN_REGION))) {
 		return;
 	}
-
-	Serial.print("Waiting for the LoRaWAN stack");
-	while (!atomic_get(&stack_ready)) {
-		Serial.print('.');
-		delay(100);
-	}
-	Serial.println();
-	Serial.println("LoRaWAN stack OK");
 
 	k_work_schedule(&blink_work, K_NO_WAIT);
 	while (!request_join()) {
 		Serial.print("Retrying join in ");
 		Serial.print(RETRY_DELAY_MS / 1000);
 		Serial.println(" s");
-		check("Leave", rzi_lorawan_leave());
 		delay(RETRY_DELAY_MS);
 	}
 	k_work_cancel_delayable(&blink_work);
 	digitalWrite(LED_BUILTIN, LOW);
 	Serial.println("Joined");
 
-	/*
-	 * Class, ADR and a fixed data rate apply only after the join: USP
-	 * rejects set_class() until the modem is joined. set_data_rate()
-	 * pins one rate and turns ADR off, so only one of them is used.
-	 */
+	/* set_data_rate() pins one rate and turns ADR off, so only one of them is used */
 	check("Class", rzi_lorawan_set_class(LORAWAN_CLASS), STRINGIFY(LORAWAN_CLASS));
 	if (LORAWAN_ADR) {
 		check("ADR", rzi_lorawan_set_adr(true), "enabled");

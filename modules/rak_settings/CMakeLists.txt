@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 zephyr_library()
-zephyr_library_sources(settings.c sleep.c)
+zephyr_library_sources(at.c pword.c settings.c sleep.c)
 zephyr_library_sources_ifdef(CONFIG_RZI_LORAWAN lorawan_info.c)
 zephyr_library_sources_ifdef(CONFIG_SHELL rui_shell.c)
 

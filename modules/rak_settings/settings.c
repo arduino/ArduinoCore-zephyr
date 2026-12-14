@@ -42,7 +42,7 @@ struct stored_string {
 
 static const struct stored_string firmware_version = {
 	NS_ARDUINO, "firmware_ver", 32, "ARDUINO_ZEPHYR_" KERNEL_VERSION_STRING "_" CONFIG_BOARD};
-static const struct stored_string cli_version = {NS_ARDUINO, "cliver", 32, ""};
+static const struct stored_string cli_version = {NS_ARDUINO, "cliver", 32, RZI_VERSION_STRING};
 static const struct stored_string model_id = {NS_ARDUINO, "hwmodel", 32, CONFIG_BOARD};
 
 /* Overridden by lorawan_info.c when RZI has a LoRaWAN stack */

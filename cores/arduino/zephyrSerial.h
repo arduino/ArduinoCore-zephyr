@@ -92,6 +92,9 @@ public:
 	void flush();
 
 	void end() {
+#if defined(CONFIG_RAK_RUI_API)
+		atRelease();
+#endif /* CONFIG_RAK_RUI_API */
 		flush();
 #ifdef CONFIG_DEVICE_DEINIT_SUPPORT
 #ifdef CONFIG_PM_DEVICE

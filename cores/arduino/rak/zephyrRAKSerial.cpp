@@ -15,6 +15,8 @@
 #include <zephyr/drivers/uart.h>
 
 #include <api/HardwareSerial.h>
+#include <rak/at.h>
+#include <rak/RAKUnifiedApi.h>
 #include <rak/zephyrRAKSerial.h>
 
 namespace {
@@ -24,11 +26,46 @@ namespace {
  */
 constexpr size_t PRINTF_STACK_BUF_SIZE = 256;
 
+rak::ZephyrRAKSerial *at_port;
+
+int at_write(const uint8_t *data, size_t size, void *user_data) {
+	ARG_UNUSED(user_data);
+
+	rak::ZephyrRAKSerial *port = at_port;
+
+	if (port != nullptr) {
+		port->write(data, size);
+	}
+
+	return 0;
+}
+
 } // anonymous namespace
 
 void rak::ZephyrRAKSerial::begin(unsigned long baudrate, uint16_t config, RAK_SERIAL_MODE mode) {
 	serial_mode_ = mode;
+
+	/* Before begin(), so that the first received byte already goes the right way */
+	if (mode == RAK_AT_MODE) {
+		if (rak_at_start(at_write, nullptr) == 0) {
+			at_port = this;
+		}
+	} else {
+		atRelease();
+	}
+
 	begin(baudrate, config);
+
+	/* A USB port is already started, so begin() keeps its unread bytes. Drop
+	 * them: a full buffer stops RX until read() makes room.
+	 */
+	if (at_port == this) {
+		for (int i = 0; i < CONFIG_ARDUINO_API_SERIAL_BUFFER_SIZE; i++) {
+			if (read() == -1) {
+				break;
+			}
+		}
+	}
 }
 
 void rak::ZephyrRAKSerial::begin(unsigned long baudrate, RAK_SERIAL_MODE mode) {
@@ -36,6 +73,10 @@ void rak::ZephyrRAKSerial::begin(unsigned long baudrate, RAK_SERIAL_MODE mode) {
 }
 
 rak::RAK_SERIAL_MODE rak::ZephyrRAKSerial::getMode() const {
+	if (serial_mode_ == RAK_AT_MODE && at_port != this) {
+		return RAK_CUSTOM_MODE;
+	}
+
 	return serial_mode_;
 }
 
@@ -61,14 +102,15 @@ size_t rak::ZephyrRAKSerial::printf(const char *fmt, ...) {
 }
 
 void rak::ZephyrRAKSerial::lock(bool locked) {
-	ARG_UNUSED(locked);
+	if (locked) {
+		api.system.pword.lock();
+	} else {
+		api.system.pword.unlock();
+	}
 }
 
 bool rak::ZephyrRAKSerial::password(const char *new_passwd, size_t len) {
-	ARG_UNUSED(new_passwd);
-	ARG_UNUSED(len);
-
-	return false;
+	return api.system.pword.set(new_passwd, len);
 }
 
 bool rak::ZephyrRAKSerial::password(const ::arduino::String &new_passwd) {
@@ -93,4 +135,20 @@ uint32_t rak::ZephyrRAKSerial::getBaudrate() {
 	}
 
 	return 0;
+}
+
+bool rak::ZephyrRAKSerial::atReceive(const uint8_t *data, size_t size) {
+	if (at_port != this) {
+		return false;
+	}
+
+	rak_at_receive(data, size);
+
+	return true;
+}
+
+void rak::ZephyrRAKSerial::atRelease() {
+	if (at_port == this) {
+		at_port = nullptr;
+	}
 }

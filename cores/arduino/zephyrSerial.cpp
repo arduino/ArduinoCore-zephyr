@@ -107,6 +107,12 @@ void arduino::ZephyrSerial::IrqHandler() {
 			break;
 		}
 		length = uart_fifo_read(uart, buf, min(sizeof(buf), space));
+#if defined(CONFIG_RAK_RUI_API)
+		if (length > 0 && atReceive(&buf[0], length)) {
+			k_spin_unlock(&rx.lock, key);
+			continue;
+		}
+#endif /* CONFIG_RAK_RUI_API */
 		if (length > 0) {
 			ring_buf_put(&rx.ringbuf, &buf[0], length);
 		}
