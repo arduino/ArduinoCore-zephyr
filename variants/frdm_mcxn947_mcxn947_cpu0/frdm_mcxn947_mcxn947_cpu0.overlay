@@ -26,6 +26,15 @@
 };
 
 / {
+	/* GPIO placeholder for the analog-only header pins A0/A1 (no GPIO) */
+	gpio_invalid: gpio@deadbeef {
+		compatible = "vnd,gpio";
+		gpio-controller;
+		reg = <0xdeadbeef 0x1000>;
+		#gpio-cells = <0x2>;
+		status = "okay";
+	};
+
 	zephyr,user {
 		digital-pin-gpios =
 			<&gpio4 3  GPIO_ACTIVE_HIGH>, /* D0  = P4_3  (LPUART2 RX) */
@@ -46,9 +55,11 @@
 			<&gpio4 1  GPIO_ACTIVE_HIGH>, /* D15 = P4_1  (I2C SCL) */
 			<&gpio0 23 GPIO_ACTIVE_HIGH>, /* D16 = P0_23 (SW2, shared with A5) */
 			<&gpio0 6  GPIO_ACTIVE_HIGH>, /* D17 = P0_6  (SW3) */
-			<&gpio0 14 GPIO_ACTIVE_HIGH>, /* D18 = P0_14 (A2) */
-			<&gpio0 22 GPIO_ACTIVE_HIGH>, /* D19 = P0_22 (A3) */
-			<&gpio0 15 GPIO_ACTIVE_HIGH>; /* D20 = P0_15 (A4) */
+			<&gpio_invalid 0 0>,          /* D18 = A0 (ADC0_A0, analog only) */
+			<&gpio_invalid 1 0>,          /* D19 = A1 (ADC0_B0, analog only) */
+			<&gpio0 14 GPIO_ACTIVE_HIGH>, /* D20 = P0_14 (A2) */
+			<&gpio0 22 GPIO_ACTIVE_HIGH>, /* D21 = P0_22 (A3) */
+			<&gpio0 15 GPIO_ACTIVE_HIGH>; /* D22 = P0_15 (A4) */
 		builtin-led-gpios = <&gpio0 10 GPIO_ACTIVE_LOW>, <&gpio0 27 GPIO_ACTIVE_LOW>, <&gpio1 2 GPIO_ACTIVE_LOW>;
 		cdc-acm-serial = <&board_cdc_acm_uart>; /* 'Serial' object is managed by SerialUSB */
 		serials = <&flexcomm4_lpuart4>; /* 'Serial1' onwards */
@@ -56,13 +67,17 @@
 		spis = <&flexcomm1_lpspi1>;
 
 		/*
-		 * A2-A5 on the Arduino header. A0/A1 are analog-only pads with no
-		 * GPIO, so they can't be listed in adc-pin-gpios.
+		 * A0-A5 on the Arduino header (J4 pins 2/4/6/8/10/12). A0/A1 are the
+		 * analog-only pads ADC0_A0/ADC0_B0 and use gpio_invalid placeholders,
+		 * so the core's A0..A5 names follow the header.
 		 */
-		io-channels = <&lpadc0 2>, <&lpadc0 3>, <&lpadc0 4>, <&lpadc0 5>;
-		adc-pin-gpios = <&gpio0 14 0>, /* A2 = D18 */
-				<&gpio0 22 0>, /* A3 = D19 */
-				<&gpio0 15 0>, /* A4 = D20 */
+		io-channels = <&lpadc0 0>, <&lpadc0 1>, <&lpadc0 2>,
+			      <&lpadc0 3>, <&lpadc0 4>, <&lpadc0 5>;
+		adc-pin-gpios = <&gpio_invalid 0 0>, /* A0 = D18 (analog only) */
+				<&gpio_invalid 1 0>, /* A1 = D19 (analog only) */
+				<&gpio0 14 0>, /* A2 = D20 */
+				<&gpio0 22 0>, /* A3 = D21 */
+				<&gpio0 15 0>, /* A4 = D22 */
 				<&gpio0 23 0>; /* A5 = D16 (SW2) */
 
 		/*
@@ -89,5 +104,36 @@
 				<&gpio0 26 0>, /* D12 */
 				<&gpio1 23 0>, /* D3 */
 				<&gpio1 21 0>; /* D5 */
+	};
+};
+
+/*
+ * A0/A1 channels. The per-channel "arduino" pinctrl state is dropped: the core
+ * picks its pin by counting io-channels entries on the same ADC, and A0/A1 have
+ * no pin to list, which would shift A2-A5 onto the wrong pins. On MCXN the ADC
+ * input and GPIO share mux 0, so that state only changed pad flags.
+ */
+&lpadc0 {
+	/delete-property/ pinctrl-1;
+	pinctrl-names = "default";
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_EXTERNAL0";
+		zephyr,vref-mv = <3300>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+		zephyr,input-positive = <MCUX_LPADC_CH0A>;  /* A0, J4 pin 2 */
+	};
+
+	channel@1 {
+		reg = <1>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_EXTERNAL0";
+		zephyr,vref-mv = <3300>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+		zephyr,input-positive = <MCUX_LPADC_CH0B>;  /* A1, J4 pin 4 */
 	};
 };
