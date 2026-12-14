@@ -60,15 +60,32 @@ block-beta
   b1["slot1 + sector"] I["staged image: same layout as slot0<br/>header + record, loader, sketch, TLVs"]:2
   b2[" "] F1["free"]:2
   b3["slot1 end"] T1["MCUboot trailer: upgrade request (test / permanent)"]:2
-  classDef addr fill:none,stroke:none
-  classDef sig fill:#fde2e2,stroke:#c66
-  classDef code fill:#e2ecfd,stroke:#669
-  classDef meta fill:#eee,stroke:#999
-  class a0,a1,a2,a3,a4,a5,a6,a7,a8,b0,b1,b2,b3 addr
-  class H,R,P,T meta
-  class L,SK,I code
-  class TR,BP,T1 sig
-  class FR,O,F1 meta
+  style a0 fill:transparent,stroke:transparent
+  style a1 fill:transparent,stroke:transparent
+  style a2 fill:transparent,stroke:transparent
+  style a3 fill:transparent,stroke:transparent
+  style a4 fill:transparent,stroke:transparent
+  style a5 fill:transparent,stroke:transparent
+  style a6 fill:transparent,stroke:transparent
+  style a7 fill:transparent,stroke:transparent
+  style a8 fill:transparent,stroke:transparent
+  style b0 fill:transparent,stroke:transparent
+  style b1 fill:transparent,stroke:transparent
+  style b2 fill:transparent,stroke:transparent
+  style b3 fill:transparent,stroke:transparent
+  style H fill:#eeeeee,stroke:#999999,color:#000000
+  style R fill:#eeeeee,stroke:#999999,color:#000000
+  style P fill:#eeeeee,stroke:#999999,color:#000000
+  style T fill:#eeeeee,stroke:#999999,color:#000000
+  style L fill:#e2ecfd,stroke:#666699,color:#000000
+  style SK fill:#e2ecfd,stroke:#666699,color:#000000
+  style I fill:#e2ecfd,stroke:#666699,color:#000000
+  style TR fill:#fde2e2,stroke:#cc6666,color:#000000
+  style BP fill:#fde2e2,stroke:#cc6666,color:#000000
+  style T1 fill:#fde2e2,stroke:#cc6666,color:#000000
+  style FR fill:#eeeeee,stroke:#999999,color:#000000
+  style O fill:#eeeeee,stroke:#999999,color:#000000
+  style F1 fill:#eeeeee,stroke:#999999,color:#000000
 ```
 
 | Offset in slot0 | Size | Content | Written by |
