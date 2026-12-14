@@ -203,6 +203,7 @@ recipe.output.save_file={build.project_name}.{build.variant}.{upload.extension}
 # ---------------------------------
 pluggable_discovery.required.0=builtin:serial-discovery
 pluggable_discovery.required.1=builtin:mdns-discovery
+pluggable_discovery.required.2=builtin:dfu-discovery
 pluggable_monitor.required.serial=builtin:serial-monitor
 
 
@@ -349,6 +350,25 @@ tools.dfu-util.upload.pattern={tools.patterns.flash-loader-and-sketch}
 
 tools.dfu-util.bootloader.params.verbose=-d
 tools.dfu-util.bootloader.params.quiet=
+
+# Boards with a loader USB DFU (DFU DETACH or 1200-bps touch) and an MCUboot USB
+# DFU (double tap). upload_port.0 is the serial port (DFU run-time interface),
+# upload_port.1 MCUboot's DFU, upload_port.2 the loader's; pid defaults to "none".
+# - Serial port: detach, then wait for the loader DFU; full image (alt 0) when
+#   the loader version differs from {version}, else the sketch (alt 1).
+# - No port: MCUboot's DFU, no wait.
+# - DFU port: full image to that device (dfu-util-port).
+tools.dfu-util.dual_dfu.detach.cmd="{path}/{cmd}" --device {upload_port.0.vid}:{upload_port.0.pid},{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -e
+tools.dfu-util.dual_dfu.full.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a0 -w
+tools.dfu-util.dual_dfu.sketch.cmd="{path}/{cmd}" --device ,{upload_port.2.vid}:{upload_port.2.pid} -S {upload.port.properties.serialNumber} -D "{upload.artifacts.sketch}" -a1 -w
+tools.dfu-util.dual_dfu.mcuboot.cmd="{path}/{cmd}" --device ,{upload_port.1.vid}:{upload_port.1.pid} -D "{upload.artifacts.sketch}" -a0
+tools.dfu-util.dual_dfu.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" if eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.mcuboot.cmd} :: if not eq "v{upload.port.properties.pid}" "vnone" {tools.dfu-util.dual_dfu.detach.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" {flash-loader-condition} {tools.dfu-util.dual_dfu.full.cmd} :: if and not eq "v{upload.port.properties.pid}" "vnone" not {flash-loader-condition} {tools.dfu-util.dual_dfu.sketch.cmd}
+
+tools.dfu-util-port.path={runtime.tools.dfu-util.path}
+tools.dfu-util-port.cmd=dfu-util
+tools.dfu-util-port.upload.params.verbose=-d
+tools.dfu-util-port.upload.params.quiet=
+tools.dfu-util-port.upload.pattern="{path}/{cmd}" --device ,{upload.port.properties.vid}:{upload.port.properties.pid} -S ,{upload.port.properties.serial} -a 0 -D "{upload.artifacts.sketch}"
 
 
 #
