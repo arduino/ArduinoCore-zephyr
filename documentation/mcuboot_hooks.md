@@ -4,7 +4,7 @@ Arduino-specific MCUboot behaviour lives in the core, in `loader/mcuboot_hooks/`
 unmodified upstream MCUboot as an extra Zephyr module. MCUboot itself is pinned in `west.yml`
 (Arduino tag `v2.5.1-arduinoN`: upstream + simulator support, no boot-path changes).
 
-Related: [MCUboot update flows](mcuboot_update_flows.md), [MCUboot simulators](mcuboot_simulator.md).
+Related: [MCUboot update flows](mcuboot_update_flows.md), [Simulators](simulators.md).
 
 ## Build integration
 
@@ -124,5 +124,5 @@ sequenceDiagram
   `boot_copy_region_pre_hook`) breaks the build until stubbed here.
 - The hooks also compile in the MCUboot simulator against Zephyr stand-ins. A new Zephyr API in a
   hook needs a stand-in in the Arduino MCUboot fork (`sim/mcuboot-sys/csupport/arduino_zephyr/`),
-  a new fork tag and a `west.yml` bump. See [MCUboot simulators](mcuboot_simulator.md).
+  a new fork tag and a `west.yml` bump. See [Simulators](simulators.md).
 - Run `extra/ci_mcuboot_sim.sh` locally before pushing.

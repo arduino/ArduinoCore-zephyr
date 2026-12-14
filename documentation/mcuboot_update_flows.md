@@ -4,7 +4,7 @@ How a board booted by MCUboot gets a new image: USB uploads overwrite, OTA updat
 can be reverted, from one MCUboot build. Reference board: Nano XL Link (swap-using-offset,
 1 MiB slots, 4 KiB sectors, 16 s MCUboot watchdog).
 
-Related: [MCUboot hooks](mcuboot_hooks.md), [MCUboot simulators](mcuboot_simulator.md),
+Related: [MCUboot hooks](mcuboot_hooks.md), [Simulators](simulators.md),
 [Burn Bootloader](burn_bootloader.md).
 
 ## Components
