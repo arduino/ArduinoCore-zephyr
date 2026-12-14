@@ -44,14 +44,15 @@ sketch runs the OTA code.
      computer's firewall must allow incoming connections on port 8000;
    - `path`: the update file name, if it is not Blink;
    - the WiFi credentials in `arduino_secrets.h` (OTAWiFi only).
-4. Upload the OTA example over USB and open the Serial Monitor.  It
+4. Upload the OTA example over USB, open the Serial Monitor and send `u`.  It
    downloads the update, reboots, and the board then runs Blink.
 
 The downloaded sketch replaces the running one.  **A sketch without OTA code
 cannot be updated over the air again**, so put the download code of the
 example in your own sketch, behind a trigger of your choice (a button, a
-Serial command, an MQTT message, ...).  Don't download the sketch that is
-already running from `setup()`: it would update itself again on every boot.
+Serial command as in the examples, an MQTT message, ...).  Don't download the
+sketch that is already running from `setup()`: it would update itself again on
+every boot.
 
 ## Update files
 
@@ -61,7 +62,7 @@ Every build writes these files to the build folder, named after the sketch:
 |---|---|
 | `<sketch>.ino.elf-zsk.bin` | sketch-only update (`OTA_SKETCH`) |
 | `<sketch>.ino.elf-zsk.bin-bundle.bin` | loader + sketch update (`OTA_LOADER`) |
-| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed |
+| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed (`<sketch>.ino.signed.bin-zsk.bin` with `link_mode=static`) |
 | `*.ota`, `*.lzss.ota` | Arduino Cloud OTA format, **not** used by these examples |
 
 Serve the build folder directly and request `/<sketch>.ino.elf-zsk.bin` (or
@@ -152,8 +153,16 @@ MCUboot swaps an update in as a test (swap-using-offset):
 - A USB upload (double-tap reset, or `arduino-cli upload`) overwrites the
   running image for good, without a swap.
 
-Use `<sketch>.ino.signed.elf-zsk.bin`, not the `.signed.dfu.` copy: that one
-is padded for USB uploads.
+Use `<sketch>.ino.signed.elf-zsk.bin` (`<sketch>.ino.signed.bin-zsk.bin`
+with `link_mode=static`), not the `.signed.dfu.` copy: that one is padded for
+USB uploads.
+
+**The update must call `ota_confirm()`.**  A sketch without it, such as
+Blink, is swapped back after the trial window.  On MCUboot boards, export an
+update that contains the OTA code and calls `ota_confirm()`, as the examples
+do.  Don't make the confirmation wait for the Serial Monitor: the examples
+wait for it 5 s at most, as the image must confirm within the window even with
+nobody watching.
 
 ## Examples
 

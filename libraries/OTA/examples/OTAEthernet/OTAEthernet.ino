@@ -1,9 +1,9 @@
 /*
  * OTA update over Ethernet (DHCP).
  *
- * Downloads an update from an HTTP server and reboots to install it.  The
- * downloaded sketch replaces this one, so it must contain OTA code too if
- * you want to keep updating it over the air.
+ * Send 'u' over Serial to download an update from an HTTP server and reboot
+ * to install it.  The downloaded sketch replaces this one, so it must contain
+ * OTA code too if you want to keep updating it over the air.
  *
  * Build the update (e.g. Blink) with Sketch > Export Compiled Binary
  * (arduino-cli: compile -e) and serve its build folder:
@@ -11,7 +11,10 @@
  *   python3 -m http.server 8000 --directory <sketch folder>/build/<fqbn>
  *
  * On boards booted by MCUboot, sketch and full updates are the
- * same: serve "<sketch>.ino.signed.elf-zsk.bin" for either.
+ * same: serve "<sketch>.ino.signed.elf-zsk.bin" (".ino.signed.bin-zsk.bin"
+ * with link_mode=static) for either.  The update must call ota_confirm(), or
+ * MCUboot swaps this sketch back and it downloads the update again: see the
+ * README.
  *
  * Needs the ArduinoHttpClient library.  See libraries/OTA/README.md for
  * details.
@@ -97,7 +100,8 @@ long download() {
 
 void setup() {
   Serial.begin(115200);
-  while (!Serial) {
+  // Don't wait forever: an update must confirm itself even with nobody watching
+  while (!Serial && millis() < 5000) {
   }
 
   while (Ethernet.linkStatus() != LinkON) {
@@ -109,7 +113,22 @@ void setup() {
   }
 
   // Online again: keep this sketch if MCUboot installed it as a test.
-  ota_confirm();
+  int err = ota_confirm();
+  if (err < 0) {
+    Serial.print("ota_confirm() failed: ");
+    Serial.println(err);
+  }
+
+  Serial.print("Send 'u' to download ");
+  Serial.println(path);
+}
+
+void loop() {
+  // Download on request only: an update started from every setup() would
+  // install itself again on every boot.
+  if (Serial.read() != 'u') {
+    return;
+  }
 
   Serial.print("Downloading ");
   Serial.println(path);
@@ -128,7 +147,4 @@ void setup() {
     ota_start();
   }
   Serial.println("Failed to mark the update as ready");
-}
-
-void loop() {
 }
