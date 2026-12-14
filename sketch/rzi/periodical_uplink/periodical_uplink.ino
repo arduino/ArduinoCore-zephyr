@@ -52,7 +52,6 @@ static bool ready;
  * events, and setup()/loop() print them from the sketch thread.
  */
 static atomic_t joined;
-static atomic_t join_error;
 static atomic_t join_fail_pending;
 
 /* TX event state */
@@ -64,15 +63,11 @@ static struct {
 	uint8_t port;
 	size_t size;
 	int16_t rssi_dbm;
-	int8_t snr_quarter_db;
+	int8_t snr_db;
 	uint8_t data[242];
 } dl_event;
 
 static atomic_t dl_pending;
-
-/* Error event */
-static atomic_t error_event;
-static atomic_t error_pending;
 
 /* Blinks the LED on the system workqueue until the join completes */
 static struct k_work_delayable blink_work;
@@ -94,12 +89,11 @@ static void on_event(const struct rzi_lorawan_event *event, void *user_data) {
 		atomic_set(&joined, 1);
 		break;
 	case RZI_LORAWAN_EVENT_JOINFAIL:
-		atomic_set(&join_error, event->error);
 		atomic_set(&join_fail_pending, 1);
 		break;
 	case RZI_LORAWAN_EVENT_TXDONE:
 		if (!atomic_get(&tx_pending)) {
-			tx_event = event->tx;
+			tx_event = event->txdone;
 			atomic_set(&tx_pending, 1);
 		}
 		break;
@@ -108,16 +102,12 @@ static void on_event(const struct rzi_lorawan_event *event, void *user_data) {
 			dl_event.port = event->downlink.port;
 			dl_event.size = MIN(event->downlink.size, sizeof(dl_event.data));
 			dl_event.rssi_dbm = event->downlink.rssi_dbm;
-			dl_event.snr_quarter_db = event->downlink.snr_quarter_db;
+			dl_event.snr_db = event->downlink.snr_db;
 			if (dl_event.size) {
 				memcpy(dl_event.data, event->downlink.data, dl_event.size);
 			}
 			atomic_set(&dl_pending, 1);
 		}
-		break;
-	case RZI_LORAWAN_EVENT_ERROR:
-		atomic_set(&error_event, event->error);
-		atomic_set(&error_pending, 1);
 		break;
 	default:
 		break;
@@ -172,14 +162,7 @@ static bool check(const char *what, int rc, const char *value = NULL) {
 
 static void print_pending_events(void) {
 	if (atomic_cas(&join_fail_pending, 1, 0)) {
-		int error = (int)atomic_get(&join_error);
-
-		Serial.print("Join attempt failed");
-		if (error != 0) {
-			Serial.print(": ");
-			Serial.print(rzi_err_str(error));
-		}
-		Serial.println(", the stack retries");
+		Serial.println("Join attempt failed, the stack retries");
 	}
 
 	if (atomic_get(&tx_pending)) {
@@ -201,7 +184,7 @@ static void print_pending_events(void) {
 		Serial.print(" bytes, RSSI ");
 		Serial.print(dl_event.rssi_dbm);
 		Serial.print(" dBm, SNR ");
-		Serial.print(dl_event.snr_quarter_db / 4.0f, 2);
+		Serial.print(dl_event.snr_db);
 		Serial.println(" dB");
 		for (size_t i = 0; i < dl_event.size; i++) {
 			if (dl_event.data[i] < 0x10) {
@@ -214,11 +197,6 @@ static void print_pending_events(void) {
 			Serial.println();
 		}
 		atomic_set(&dl_pending, 0);
-	}
-
-	if (atomic_cas(&error_pending, 1, 0)) {
-		Serial.print("Error: ");
-		Serial.println(rzi_err_str((int)atomic_get(&error_event)));
 	}
 }
 
@@ -252,7 +230,7 @@ void setup() {
 		!check("AppKey", rzi_lorawan_set_app_key(app_key, sizeof(app_key))) ||
 		!check("GenAppKey", rzi_lorawan_set_gen_app_key(gen_app_key, sizeof(gen_app_key))) ||
 		!check("Activation", rzi_lorawan_set_activation(RZI_LORAWAN_ACTIVATION_OTAA), "OTAA") ||
-		!check("LoRaWAN init", rzi_lorawan_init(LORAWAN_REGION), STRINGIFY(LORAWAN_REGION))) {
+		!check("Region", rzi_lorawan_set_region(LORAWAN_REGION), STRINGIFY(LORAWAN_REGION))) {
 		return;
 	}
 

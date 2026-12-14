@@ -6,7 +6,7 @@
 
 /*
  * Shows the RUI AT command port and its password (api.system.pword). Serial
- * starts in AT mode; the sketch sets the password and locks the port, and
+ * starts in AT mode; the sketch locks the port and sets the password, and
  * AT+PWORD=<password> unlocks it. After 60 seconds the sketch unlocks the
  * port itself. Needs the loader built with the rui-api snippet (-S rui-api).
  */
@@ -35,6 +35,8 @@ void loop() {
 static bool unlocked;
 
 void setup() {
+	/* Before begin(), so that the port is never open without the password */
+	Serial.lock(true);
 	Serial.begin(115200, RAK_AT_MODE);
 	delay(2000);
 
@@ -50,7 +52,6 @@ void setup() {
 				  api.system.pword.set(AT_PASSWORD) ? "yes" : "no");
 #endif
 
-	Serial.lock(true);
 	Serial.println("Port locked: send AT+PWORD=" AT_PASSWORD " to unlock it");
 }
 

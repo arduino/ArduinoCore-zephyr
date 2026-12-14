@@ -2,8 +2,9 @@
 
 Shows the RUI AT command port and its password (`api.system.pword`).
 `Serial` starts in AT mode (`RAK_AT_MODE`): the bytes typed on it go to the
-RZI AT service, not to `read()`. The sketch sets the password to `12345678`
-with `api.system.pword.set()` and locks the port with `Serial.lock(true)`.
+RZI AT service, not to `read()`. The sketch locks the port with
+`Serial.lock(true)` before `Serial.begin()`, so that it is never open after a
+reset, and sets the password to `12345678` with `api.system.pword.set()`.
 After 60 s it unlocks the port with `api.system.pword.unlock()`.
 
 ## Hardware
