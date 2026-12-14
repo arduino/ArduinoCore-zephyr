@@ -47,9 +47,13 @@ class FakeATSerial : public rak::ZephyrRAKSerial {
 public:
 	using rak::ZephyrRAKSerial::begin;
 
+	// Hands over the pending bytes, like a USB port when begin() enables RX
 	void begin(unsigned long baudrate, uint16_t config) override {
 		ARG_UNUSED(baudrate);
 		ARG_UNUSED(config);
+		if (pending != nullptr) {
+			type(pending);
+		}
 	}
 
 	size_t write(const uint8_t *buffer, size_t size) override {
@@ -66,6 +70,7 @@ public:
 		return atReceive(reinterpret_cast<const uint8_t *>(line), strlen(line));
 	}
 
+	const char *pending = nullptr;
 	char out[512] = {};
 	size_t len = 0;
 
@@ -131,6 +136,13 @@ TEST(RakSerialAt, custom_mode_bytes_go_to_read) {
 	CHECK_FALSE(port.type("AT\r"));
 }
 
+TEST(RakSerialAt, bytes_pending_at_begin_reach_the_service) {
+	port.pending = "AT\r";
+	port.begin(115200, rak::RAK_AT_MODE);
+	delay(100);
+	STRCMP_CONTAINS("OK", port.out);
+}
+
 TEST(RakSerialAt, lock_and_password) {
 	port.begin(115200, rak::RAK_AT_MODE);
 	CHECK_TRUE(port.password(String("1234")));
@@ -156,6 +168,14 @@ TEST(RakSerialAt, lock_and_password) {
 	api.system.pword.unlock();
 	command("AT+LOCK=?\r");
 	STRCMP_CONTAINS("AT+LOCK=unlocked", port.out);
+}
+
+TEST(RakSerialAt, ardver_returns_the_firmware_version) {
+	String reply = "AT+ARDVER=" + api.system.firmwareVersion.get() + "\r\n";
+
+	port.begin(115200, rak::RAK_AT_MODE);
+	command("AT+ARDVER=?\r");
+	STRCMP_CONTAINS(reply.c_str(), port.out);
 }
 
 TEST(RakSerialAt, pword_command_is_stored) {
@@ -195,8 +215,19 @@ TEST(RakSerialAt, pword_refuses_question_mark) {
 
 TEST(RakSerialAt, end_releases_the_port) {
 	at_uart.begin(115200, rak::RAK_AT_MODE);
+	CHECK(at_uart.getMode() == rak::RAK_AT_MODE);
 	at_uart.end();
 	CHECK_FALSE(at_uart.type("AT\r"));
+	CHECK(at_uart.getMode() == rak::RAK_CUSTOM_MODE);
+}
+
+TEST(RakSerialAt, last_begun_port_takes_the_service) {
+	FakeATSerial other;
+
+	other.begin(115200, rak::RAK_AT_MODE);
+	port.begin(115200, rak::RAK_AT_MODE);
+	CHECK(other.getMode() == rak::RAK_CUSTOM_MODE);
+	CHECK(port.getMode() == rak::RAK_AT_MODE);
 }
 
 TEST(RakSerial, begin_records_mode) {

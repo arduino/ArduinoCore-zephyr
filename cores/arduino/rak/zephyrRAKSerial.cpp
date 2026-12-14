@@ -44,8 +44,8 @@ int at_write(const uint8_t *data, size_t size, void *user_data) {
 
 void rak::ZephyrRAKSerial::begin(unsigned long baudrate, uint16_t config, RAK_SERIAL_MODE mode) {
 	serial_mode_ = mode;
-	begin(baudrate, config);
 
+	/* Before begin(), so that the first received byte already goes the right way */
 	if (mode == RAK_AT_MODE) {
 		if (rak_at_start(at_write, nullptr) == 0) {
 			at_port = this;
@@ -53,6 +53,8 @@ void rak::ZephyrRAKSerial::begin(unsigned long baudrate, uint16_t config, RAK_SE
 	} else {
 		atRelease();
 	}
+
+	begin(baudrate, config);
 }
 
 void rak::ZephyrRAKSerial::begin(unsigned long baudrate, RAK_SERIAL_MODE mode) {
@@ -60,6 +62,10 @@ void rak::ZephyrRAKSerial::begin(unsigned long baudrate, RAK_SERIAL_MODE mode) {
 }
 
 rak::RAK_SERIAL_MODE rak::ZephyrRAKSerial::getMode() const {
+	if (serial_mode_ == RAK_AT_MODE && at_port != this) {
+		return RAK_CUSTOM_MODE;
+	}
+
 	return serial_mode_;
 }
 

@@ -112,6 +112,9 @@ public:
 	 * @brief Returns the mode last passed to begin().
 	 *
 	 * @return RAK_DEFAULT_MODE if begin() was never called with a mode.
+	 *         RAK_CUSTOM_MODE instead of RAK_AT_MODE if the AT service is not
+	 *         on this port: it could not start, end() was called, or another
+	 *         port took it.
 	 */
 	RAK_SERIAL_MODE getMode() const;
 
