@@ -61,7 +61,7 @@ Every build writes these files to the build folder, named after the sketch:
 |---|---|
 | `<sketch>.ino.elf-zsk.bin` | sketch-only update (`OTA_SKETCH`) |
 | `<sketch>.ino.elf-zsk.bin-bundle.bin` | loader + sketch update (`OTA_LOADER`) |
-| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed |
+| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed (`<sketch>.ino.signed.bin-zsk.bin` with `link_mode=static`) |
 | `*.ota`, `*.lzss.ota` | Arduino Cloud OTA format, **not** used by these examples |
 
 Serve the build folder directly and request `/<sketch>.ino.elf-zsk.bin` (or
@@ -152,8 +152,18 @@ MCUboot swaps an update in as a test (swap-using-offset):
 - A USB upload (double-tap reset, or `arduino-cli upload`) overwrites the
   running image for good, without a swap.
 
-Use `<sketch>.ino.signed.elf-zsk.bin`, not the `.signed.dfu.` copy: that one
-is padded for USB uploads.
+Use `<sketch>.ino.signed.elf-zsk.bin` (`<sketch>.ino.signed.bin-zsk.bin`
+with `link_mode=static`), not the `.signed.dfu.` copy: that one is padded for
+USB uploads.
+
+**The update must call `ota_confirm()`.**  A sketch without it, such as
+Blink, is swapped back after the trial window, and the example, back in
+control, downloads it again on its next boot: an endless update/revert loop
+that wears the flash.  On MCUboot boards, export an update that contains the
+OTA code and calls `ota_confirm()`, and start the download from a trigger
+(button, Serial command, ...) rather than from every `setup()`.  Keep the
+Serial Monitor attached to a test image, or drop the `while (!Serial)` wait:
+the image must confirm within the window even with nobody watching.
 
 ## Examples
 

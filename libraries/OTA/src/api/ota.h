@@ -26,6 +26,9 @@ enum ota_type {
  * Returns 0 or a negative errno.
  */
 int ota_write_begin(enum ota_type type, size_t size);
+/* On MCUboot boards also -EBUSY while the running image is a test image not
+ * confirmed yet (see ota_confirm()): the secondary slot holds the image to
+ * revert to. */
 
 /*
  * Append `len` bytes of the update.  Returns 0 or a negative errno (-EFBIG

@@ -11,7 +11,10 @@
  *   python3 -m http.server 8000 --directory <sketch folder>/build/<fqbn>
  *
  * On boards booted by MCUboot, sketch and full updates are the
- * same: serve "<sketch>.ino.signed.elf-zsk.bin" for either.
+ * same: serve "<sketch>.ino.signed.elf-zsk.bin" (".ino.signed.bin-zsk.bin"
+ * with link_mode=static) for either.  The update must call ota_confirm(), or
+ * MCUboot swaps this sketch back and it downloads the update again: see the
+ * README.
  *
  * Needs the ArduinoHttpClient library.  See libraries/OTA/README.md for
  * details.
