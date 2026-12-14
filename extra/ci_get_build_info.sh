@@ -55,7 +55,16 @@ NATIVE_SIM_BOARD_DATA=$(jq -c 'map(select(.artifact == "native_sim") | . + {id: 
 CORE_VER=$(extra/get_core_version.sh)
 CORE_TAG=$(git describe --tags --exact-match --exclude '*/*' 2>/dev/null || echo $CORE_HASH)
 if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-	CORE_BRANCH=$(git branch -r --contains HEAD --sort=-committerdate --format='%(refname:short)' | sed 's|origin/||' | grep -v HEAD | head -1)
+	# The tagged commit may be part of main, a feature branch, or both.
+	if git merge-base --is-ancestor HEAD origin/main; then
+		# Anything reachable from main is tracked on main.
+		CORE_BRANCH=main
+	else
+		# Pick the branch with the fewest commits ahead from all
+		# branches containing the tag.
+		BRANCHES=$(git for-each-ref --contains HEAD --format='%(ahead-behind:HEAD) %(refname:lstrip=3)' refs/remotes/origin | grep -v ' HEAD$')
+		CORE_BRANCH=$(sort -k1,1n <<< "$BRANCHES" | head -1 | cut -d' ' -f3)
+	fi
 	[[ -n "$CORE_BRANCH" ]] || { echo "::error::No branch found containing tag $GITHUB_REF_NAME"; exit 1; }
 else
 	CORE_BRANCH=${GITHUB_BASE_REF:-$GITHUB_REF_NAME}
