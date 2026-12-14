@@ -54,5 +54,5 @@ manifest:
     # Arduino fork v2.5.1-arduino3: upstream 68bde436 + mcu-tools/mcuboot#2751
     - name: mcuboot
       remote: arduino
-      revision: 3f3a02dd8973148f07c6989e73696a33c7a4f56e # v2.5.1-arduino3
+      revision: v2.5.1-arduino3
       path: bootloader/mcuboot
