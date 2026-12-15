@@ -1,0 +1,39 @@
+# Copyright (c) 2026 RAKwireless Technology Limited
+# Author: sercan.erat@rakwireless.com
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig RAK_WORKQUEUE
+	bool "RAK work queue"
+	help
+	  A work queue that behaves like the Zephyr system work queue, but is
+	  a thread of its own: a handler that blocks here does not hold up the
+	  drivers and subsystems that use the system work queue.
+
+	  The api.system.timer handlers of a sketch run on it.
+
+if RAK_WORKQUEUE
+
+config RAK_WORKQUEUE_STACK_SIZE
+	int "RAK work queue stack size"
+	default 1536
+	help
+	  The timer handlers are sketch code: Serial.printf() alone puts a
+	  256 byte buffer on this stack.
+
+config RAK_WORKQUEUE_PRIORITY
+	int "RAK work queue priority"
+	default -2 if COOP_ENABLED && !PREEMPT_ENABLED
+	default 0 if !COOP_ENABLED
+	default -1
+	help
+	  The default is the lowest cooperative priority, as for the system
+	  work queue: no other thread preempts a handler until it blocks or
+	  returns.
+
+config RAK_WORKQUEUE_NO_YIELD
+	bool "Do not yield between two work items"
+	help
+	  By default the work queue yields after each work item, so that it
+	  does not starve the other threads.
+
+endif # RAK_WORKQUEUE
