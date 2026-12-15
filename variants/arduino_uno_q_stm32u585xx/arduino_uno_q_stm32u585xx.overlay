@@ -130,7 +130,7 @@
 		zephyr,deferred-init;
 		pinctrl-0 = <>;
 		pinctrl-1 = <>;
-		pinctrl-2 = <&tim1_ch4_pa11 &tim1_ch3n_pb15 &tim1_ch1n_pb13 &tim1_ch2n_pb14>;
+		pinctrl-2 = <&tim1_ch4_pa11 &tim1_ch3n_pb15 &tim1_ch2n_pb14 &tim1_ch1n_pb13>;
 		pinctrl-names = "default", "sleep", "arduino";
 	};
 };
@@ -146,7 +146,7 @@
 		zephyr,deferred-init;
 		pinctrl-0 = <>;
 		pinctrl-1 = <>;
-		pinctrl-2 = <&tim2_ch2_pb3 &tim2_ch3_pb10 &tim2_ch4_pb11>;
+		pinctrl-2 = <&tim2_ch2_pb3 &tim2_ch4_pb11 &tim2_ch3_pb10>;
 		pinctrl-names = "default", "sleep", "arduino";
 	};
 };
@@ -390,7 +390,7 @@
 		/* PWM pin mapping - Digital pins with their timer channels */
 		/* Currently only the pins marked with ~ on the pin headers are enabled */
 		pwm-pin-gpios =	
-				/*<&gpiob 7 0>,*/    /* D0/PB6 - TIM4_CH2 */
+				/*<&gpiob 7 0>,*/    /* D0/PB7 - TIM4_CH2 */
 				/*<&gpiob 6 0>,*/    /* D1/PB6 - TIM4_CH1 */
 				<&gpiob 3 0>,    /* D2/PB3 - TIM2_CH2 */
 				<&gpiob 0 0>,    /* D3/PB0 - TIM3_CH3 */
