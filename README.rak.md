@@ -343,6 +343,27 @@ after a rebuild without snippets, and for `rak4631` once more after a rebuild
 with `-S rui-api opt`. The `rui-api` builds need the patches from "Loader
 snippets" in section 3 to be applied first.
 
+A sketch that needs a certain board or loader has a `sample.yaml`, in the same
+format as in Zephyr:
+
+```yaml
+sample:
+  name: rui_api_timer
+tests:
+  rak.sketch.rui_api_timer:
+    platform_allow: rak4631/nrf52840
+    filter: CONFIG_RAK_RUI_API
+```
+
+`west rak-sketch-check` skips the sketch if `platform_allow` does not list the
+board, or if the Kconfig of the loader (`firmwares/<variant>/loader.config`)
+does not match the `filter`. `platform_allow` takes the Zephyr board target
+(`build.zephyr_target` in `boards.txt`), or several separated by spaces. A
+sketch without a `sample.yaml` is always compiled.
+
+The Arduino IDE and `arduino-cli compile` do not read this file: there, a
+sketch that needs `rui-api` fails to compile against a loader without it.
+
 `west rak-unit-check` runs `west twister -T test/unit` against the loader
 last built for the board (default `mps2_an386`, override with `-b`), which
 needs the cpputest snippet (`./extra/build.sh <target> -S cpputest`). Twister

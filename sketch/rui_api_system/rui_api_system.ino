@@ -15,19 +15,6 @@
 
 #include <Arduino.h>
 
-#if !defined(CONFIG_RAK_RUI_API)
-
-void setup() {
-	Serial.begin(115200);
-	delay(2000);
-	Serial.println("Build the loader with rui-api: extra/build.sh <board> -S rui-api");
-}
-
-void loop() {
-}
-
-#else
-
 #define AT_PASSWORD     "12345678"
 #define UNLOCK_AFTER_MS 60000
 
@@ -97,5 +84,3 @@ void loop() {
 
 	delay(100);
 }
-
-#endif
