@@ -7,6 +7,7 @@ config RAK_RUI_API
 	depends on ARDUINO_API
 	depends on RZI
 	select PM_DEVICE
+	select RAK_WORKQUEUE
 	select RZI_AT
 	select RZI_AT_NVM
 	select RZI_STORAGE

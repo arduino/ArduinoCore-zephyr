@@ -55,6 +55,16 @@ int rak_setting_get(enum rak_setting id, char *buf, size_t size);
  */
 int rak_setting_set(enum rak_setting id, const char *value);
 
+/**
+ * @brief Deletes every stored value, so that the defaults apply again.
+ *
+ * Not exported to sketches: rak_system_restore_default() calls it.
+ *
+ * @retval 0    Success.
+ * @retval -EIO At least one value was not deleted.
+ */
+int rak_setting_reset_all(void);
+
 #ifdef __cplusplus
 }
 #endif

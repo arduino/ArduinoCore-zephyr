@@ -18,6 +18,7 @@
 
 #include <zephyr/llext/symbol.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 #include <zephyr/version.h>
 
@@ -165,6 +166,22 @@ int rak_setting_set(enum rak_setting id, const char *value) {
 	default:
 		return -EINVAL;
 	}
+}
+
+int rak_setting_reset_all(void) {
+	static const struct stored_string *const stored[] = {&firmware_version, &cli_version,
+														 &model_id};
+	int ret = 0;
+
+	for (size_t i = 0; i < ARRAY_SIZE(stored); i++) {
+		int rc = rzi_storage_delete(stored[i]->ns, stored[i]->key);
+		if (rc != 0 && rc != -RZI_ERR_NOT_FOUND) {
+			LOG_ERR("Failed to delete %s/%s: %s", stored[i]->ns, stored[i]->key, rzi_err_str(rc));
+			ret = -EIO;
+		}
+	}
+
+	return ret;
 }
 
 EXPORT_SYMBOL(rak_setting_get);

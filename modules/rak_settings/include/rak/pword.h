@@ -40,6 +40,16 @@ int rak_pword_get(char *buf, size_t size);
 int rak_pword_set(const char *pword);
 
 /**
+ * @brief Deletes the stored password, so that the default applies again.
+ *
+ * Not exported to sketches: rak_system_restore_default() calls it.
+ *
+ * @retval 0    Success.
+ * @retval -EIO The password was not deleted.
+ */
+int rak_pword_reset(void);
+
+/**
  * @brief Locks or unlocks the AT port.
  *
  * A locked port accepts only AT+PWORD and AT+LOCK; AT+PWORD=<password>
