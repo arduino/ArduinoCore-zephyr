@@ -5,8 +5,9 @@
  */
 
 /*
- * BLE peripheral example for the RAK4631, using the Zephyr Bluetooth host
- * API instead of ArduinoBLE (see sketch/ble_peripheral for that version).
+ * BLE peripheral example for the RAK4631: api.ble does the advertising and
+ * the Zephyr Bluetooth host API the GATT service, instead of ArduinoBLE (see
+ * sketch/ble_peripheral for that version).
  * Needs the loader built with the rui-api snippet (-S rui-api).
  */
 
@@ -18,7 +19,7 @@
 
 #define DEVICE_NAME "RAK4631"
 
-#define ADV_INTERVAL BT_GAP_MS_TO_ADV_INTERVAL(100)
+#define ADV_INTERVAL_MS 100
 
 #define LED_SERVICE_UUID BT_UUID_128_ENCODE(0x19B10000, 0xE8F2, 0x537E, 0x4F6C, 0xD104768A1214)
 #define LED_CHAR_UUID    BT_UUID_128_ENCODE(0x19B10001, 0xE8F2, 0x537E, 0x4F6C, 0xD104768A1214)
@@ -32,7 +33,6 @@ static atomic_t led_written;
 static bt_addr_le_t peer_addr;
 static atomic_t connected_pending;
 static atomic_t disconnected_pending;
-static atomic_t recycled_pending;
 
 static ssize_t read_led(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf,
 						uint16_t len, uint16_t offset) {
@@ -61,18 +61,6 @@ static struct bt_gatt_attr led_attrs[] = {
 
 static struct bt_gatt_service led_service = BT_GATT_SERVICE(led_attrs);
 
-static const struct bt_le_adv_param adv_param =
-	BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN, ADV_INTERVAL, ADV_INTERVAL, NULL);
-
-static const struct bt_data ad[] = {
-	BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
-	BT_DATA_BYTES(BT_DATA_UUID128_ALL, LED_SERVICE_UUID),
-};
-
-static const struct bt_data sd[] = {
-	BT_DATA(BT_DATA_NAME_COMPLETE, DEVICE_NAME, sizeof(DEVICE_NAME) - 1),
-};
-
 static void on_connected(struct bt_conn *conn, uint8_t err) {
 	if (err) {
 		return;
@@ -87,15 +75,9 @@ static void on_disconnected(struct bt_conn *conn, uint8_t reason) {
 	atomic_set(&disconnected_pending, 1);
 }
 
-/* The connection object is free again: advertising can be restarted. */
-static void on_recycled(void) {
-	atomic_set(&recycled_pending, 1);
-}
-
 static struct bt_conn_cb conn_callbacks = {
 	.connected = on_connected,
 	.disconnected = on_disconnected,
-	.recycled = on_recycled,
 };
 
 static void print_addr(const bt_addr_le_t *addr) {
@@ -111,17 +93,6 @@ static void print_addr(const bt_addr_le_t *addr) {
 	Serial.println(addr->type == BT_ADDR_LE_PUBLIC ? " (public)" : " (random)");
 }
 
-static void start_advertising(void) {
-	int err = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
-	if (err) {
-		Serial.print("Advertising failed to start: ");
-		Serial.println(err);
-		return;
-	}
-
-	Serial.println("Advertising as \"" DEVICE_NAME "\"...");
-}
-
 void setup() {
 	pinMode(LED_BUILTIN, OUTPUT);
 	pinMode(LED_CONN, OUTPUT);
@@ -135,31 +106,30 @@ void setup() {
 	Serial.println("RAKwireless Zephyr BLE Peripheral Example");
 	Serial.println("------------------------------------------------------");
 
-	int err = bt_enable(NULL);
-	if (err) {
-		Serial.print("Starting BLE failed: ");
-		Serial.println(err);
-		while (true) {
-			delay(1000);
-		}
-	}
-
-	bt_addr_le_t addr;
-	size_t count = 1;
-	bt_id_get(&addr, &count);
 	Serial.print("Local address: ");
-	print_addr(&addr);
+	Serial.println(api.ble.mac.get());
 
-	bt_set_name(DEVICE_NAME);
 	bt_conn_cb_register(&conn_callbacks);
 
-	err = bt_gatt_service_register(&led_service);
+	int err = bt_gatt_service_register(&led_service);
 	if (err) {
 		Serial.print("GATT service registration failed: ");
 		Serial.println(err);
 	}
 
-	start_advertising();
+	if (!api.ble.settings.broadcastName.set(DEVICE_NAME, strlen(DEVICE_NAME))) {
+		Serial.println("Setting the name failed");
+	}
+	if (!api.ble.settings.advertiseInterval.set(ADV_INTERVAL_MS)) {
+		Serial.println("Setting the advertising interval failed");
+	}
+
+	/* 0: no time limit. It starts again by itself after a disconnect. */
+	if (api.ble.advertise.start(0)) {
+		Serial.println("Advertising as \"" DEVICE_NAME "\"...");
+	} else {
+		Serial.println("Advertising failed to start");
+	}
 }
 
 void loop() {
@@ -173,10 +143,6 @@ void loop() {
 		digitalWrite(LED_CONN, LOW);
 		Serial.print("Disconnected from central: ");
 		print_addr(&peer_addr);
-	}
-
-	if (atomic_cas(&recycled_pending, 1, 0)) {
-		start_advertising();
 	}
 
 	if (atomic_cas(&led_written, 1, 0)) {

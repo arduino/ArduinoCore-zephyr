@@ -12,6 +12,7 @@
 #ifndef __RAK_UNIFIED_API_H__
 #define __RAK_UNIFIED_API_H__
 
+#include <rak/RAKBle.h>
 #include <rak/RAKSystem.h>
 
 namespace rak {
@@ -21,6 +22,7 @@ namespace rak {
  */
 class RAKUnifiedApi {
 public:
+	RAKBle ble;       /**< BLE functions, reached as @c api.ble. */
 	RAKSystem system; /**< System functions, reached as @c api.system. */
 };
 
