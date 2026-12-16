@@ -140,7 +140,8 @@ mkdir -p venv/bin && touch venv/bin/activate  # create an empty venv placeholder
 
 List Zephyr snippets after `-S` to apply them to the loader: `debug`,
 `rui-api` and `opt` come from `snippets/`. `rui-api` also brings in the RZI
-stack. `opt` shrinks the loader (SLID exports, no logging), so list `debug`
+stack and, on rak4631, the Zephyr BLE host: ArduinoBLE needs a loader without
+it. `opt` shrinks the loader (SLID exports, no logging), so list `debug`
 after it. On sysbuild boards such as rak4631 they reach the loader image only,
 not MCUboot.
 
@@ -152,7 +153,6 @@ west patch apply
 ./extra/build.sh rak4631 -S debug         # shell, assertions, runtime stats
 ./extra/build.sh rak4631 -S rui-api debug # RUI API and RZI (USP) LoRaWAN stack as well
 ./extra/build.sh rak4631 -S rui-api opt   # smaller loader
-./extra/build.sh rak4631 -S zephyr-ble    # Zephyr BLE host instead of ArduinoBLE
 ```
 
 ## 4. Memory Footprint Reports
