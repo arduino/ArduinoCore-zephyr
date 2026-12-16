@@ -59,6 +59,13 @@ TEST_GROUP(RakBle) {
 		delay(50);
 	}
 
+	// The loader waits for the controller to start the advertising again
+	void disconnect_with_slow_restart() {
+		rak_emul_bt_hci_delay_next_adv(200);
+		disconnect();
+		check_advertising(false);
+	}
+
 	void teardown() override {
 		api.ble.advertise.stop();
 		while (connections > 0) {
@@ -237,6 +244,27 @@ TEST(RakBle, disconnect_starts_the_time_again) {
 	check_advertising(true);
 	delay(400);
 	check_advertising(false);
+}
+
+// The restart schedules the old time while start() waits for it
+TEST(RakBle, start_during_a_restart_replaces_the_time) {
+	CHECK_TRUE(api.ble.advertise.start(1));
+	connect();
+	disconnect_with_slow_restart();
+	CHECK_TRUE(api.ble.advertise.start(3));
+	delay(1500);
+	check_advertising(true);
+	delay(2000);
+	check_advertising(false);
+}
+
+TEST(RakBle, start_during_a_restart_drops_the_time) {
+	CHECK_TRUE(api.ble.advertise.start(1));
+	connect();
+	disconnect_with_slow_restart();
+	CHECK_TRUE(api.ble.advertise.start(0));
+	delay(1500);
+	check_advertising(true);
 }
 
 TEST(RakBle, stop_during_a_connection) {

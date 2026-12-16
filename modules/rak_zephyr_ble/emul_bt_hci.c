@@ -30,6 +30,7 @@ static const bt_addr_t mac = {.val = {0xE5, 0xD4, 0xC3, 0xB2, 0xA1, 0xD3}};
 
 static struct rak_emul_bt_hci_state state;
 static bool fail_next_adv;
+static uint32_t next_adv_delay_ms;
 
 /* The power levels of the nRF52840: its controller takes the next lower one */
 static int8_t supported_tx_power(int8_t dbm) {
@@ -56,6 +57,13 @@ static void send_event(uint8_t code, const void *data, uint8_t len) {
 }
 
 static void set_adv_enable(const uint8_t *param, uint8_t *status) {
+	if (param[0] == BT_HCI_LE_ADV_ENABLE && next_adv_delay_ms != 0) {
+		const uint32_t ms = next_adv_delay_ms;
+
+		next_adv_delay_ms = 0;
+		k_msleep(ms);
+	}
+
 	if (param[0] == BT_HCI_LE_ADV_ENABLE && fail_next_adv) {
 		fail_next_adv = false;
 		*status = BT_HCI_ERR_CMD_DISALLOWED;
@@ -152,6 +160,10 @@ void rak_emul_bt_hci_fail_next_adv(void) {
 	fail_next_adv = true;
 }
 
+void rak_emul_bt_hci_delay_next_adv(uint32_t ms) {
+	next_adv_delay_ms = ms;
+}
+
 void rak_emul_bt_hci_connect(uint16_t handle) {
 	struct {
 		struct bt_hci_evt_le_meta_event meta;
@@ -184,6 +196,7 @@ void rak_emul_bt_hci_disconnect(uint16_t handle) {
 
 EXPORT_SYMBOL(rak_emul_bt_hci_get_state);
 EXPORT_SYMBOL(rak_emul_bt_hci_fail_next_adv);
+EXPORT_SYMBOL(rak_emul_bt_hci_delay_next_adv);
 EXPORT_SYMBOL(rak_emul_bt_hci_connect);
 EXPORT_SYMBOL(rak_emul_bt_hci_disconnect);
 

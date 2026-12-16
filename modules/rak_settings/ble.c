@@ -273,7 +273,7 @@ int rak_ble_adv_start(uint8_t seconds) {
 		return -EINVAL;
 	}
 
-	/* Before the lock: this waits for a running adv_timeout(), which takes it */
+	/* Before the lock: this waits for a running adv_timeout() work, which takes it */
 	(void)k_work_cancel_delayable_sync(&adv_timeout_work, &sync);
 
 	k_mutex_lock(&lock, K_FOREVER);
@@ -290,8 +290,10 @@ int rak_ble_adv_start(uint8_t seconds) {
 		goto unlock;
 	}
 
+	(void)k_work_cancel_delayable(&adv_timeout_work);
+
 	if (seconds != 0) {
-		(void)rak_work_schedule(&adv_timeout_work, K_SECONDS(seconds));
+		(void)rak_work_reschedule(&adv_timeout_work, K_SECONDS(seconds));
 	}
 
 unlock:

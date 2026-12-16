@@ -38,6 +38,13 @@ const struct rak_emul_bt_hci_state *rak_emul_bt_hci_get_state(void);
 void rak_emul_bt_hci_fail_next_adv(void);
 
 /**
+ * @brief Makes the next attempt to enable the advertising take longer.
+ *
+ * @param ms Time until the controller answers, in milliseconds.
+ */
+void rak_emul_bt_hci_delay_next_adv(uint32_t ms);
+
+/**
  * @brief Lets a central connect, which ends the advertising.
  *
  * @param handle Handle of the new connection.
