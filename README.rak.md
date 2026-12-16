@@ -371,7 +371,8 @@ runs the tests in QEMU on `mps2_an386` and only builds them on hardware
 boards. `west rak-checkall` always runs them on `mps2_an386`, whatever `-b`
 says: once with `-S cpputest` and once with `-S rui-api opt cpputest`. On
 `mps2_an386` the rui-api snippet puts the SX1262 on emulated SPI and GPIO, so RZI
-builds and boots but has no radio.
+builds and boots but has no radio. The Zephyr Bluetooth host runs on an emulated
+controller, where a test connects and disconnects with `rak/emul_bt_hci.h`.
 
 Every command prints a summary line
 (`Checked N file(s): X passed, Y failed - (Z ignored)`) and exits non-zero on

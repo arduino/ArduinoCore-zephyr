@@ -1,0 +1,14 @@
+# Copyright (c) 2026 RAKwireless Technology Limited
+# Author: sercan.erat@rakwireless.com
+# SPDX-License-Identifier: Apache-2.0
+
+title: Emulated Bluetooth controller
+
+description: |
+    Bluetooth controller without a radio, for boards that have none: it answers
+    the HCI commands of the Zephyr host and keeps what they set. The functions
+    in rak/emul_bt_hci.h read that state and play the part of a central.
+
+compatible: "rak,emul-bt-hci"
+
+include: bt-hci.yaml
