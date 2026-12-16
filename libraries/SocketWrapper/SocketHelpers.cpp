@@ -10,11 +10,13 @@
 LOG_MODULE_DECLARE(sketch, LOG_LEVEL_NONE);
 
 int NetworkInterface::dhcp() {
-	// If dhcp was never started on this interface, start it, otherwise restart it, so that we force
-	// to ask the dhcp server for a new lease
+	// If dhcp was never started on this interface, start it. If a lease is already bound, restart
+	// it, so that we force to ask the dhcp server for a new lease. If a negotiation is still in
+	// progress leave it running: restarting it on every begin() retry would prevent a short
+	// begin() timeout from ever getting a lease.
 	if (netif->config.dhcpv4.state == NET_DHCPV4_DISABLED) {
 		net_dhcpv4_start(netif);
-	} else {
+	} else if (netif->config.dhcpv4.state == NET_DHCPV4_BOUND) {
 		net_dhcpv4_restart(netif);
 	}
 
