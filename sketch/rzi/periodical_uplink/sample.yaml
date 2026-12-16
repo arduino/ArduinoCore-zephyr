@@ -1,0 +1,10 @@
+# Copyright (c) 2026 RAKwireless Technology Limited
+# Author: sercan.erat@rakwireless.com
+# SPDX-License-Identifier: Apache-2.0
+
+sample:
+  name: periodical_uplink
+tests:
+  rak.sketch.periodical_uplink:
+    platform_allow: rak4631/nrf52840
+    filter: CONFIG_RZI_LORAWAN and CONFIG_RZI_LLEXT_EXPORTS

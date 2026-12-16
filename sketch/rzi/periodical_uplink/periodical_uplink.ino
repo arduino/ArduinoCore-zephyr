@@ -10,19 +10,6 @@
 
 #include <Arduino.h>
 
-#if !defined(CONFIG_RZI_LORAWAN) || !defined(CONFIG_RZI_LLEXT_EXPORTS)
-
-void setup() {
-	Serial.begin(115200);
-	delay(2000);
-	Serial.println("Build the loader with rui-api: extra/build.sh <board> -S rui-api");
-}
-
-void loop() {
-}
-
-#else
-
 #include <zephyr/kernel.h>
 
 #include <rzi/err.h>
@@ -290,4 +277,3 @@ void loop() {
 		delay(100);
 	}
 }
-#endif

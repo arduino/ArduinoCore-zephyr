@@ -7,22 +7,10 @@
 /*
  * BLE peripheral example for the RAK4631, using the Zephyr Bluetooth host
  * API instead of ArduinoBLE (see sketch/ble_peripheral for that version).
+ * Needs the loader built with the rui-api snippet (-S rui-api).
  */
 
 #include <Arduino.h>
-
-#if !defined(CONFIG_RAK_ZEPHYR_BLE)
-
-void setup() {
-	Serial.begin(115200);
-	delay(2000);
-	Serial.println("Build the loader with the zephyr-ble snippet: extra/build.sh -S zephyr-ble");
-}
-
-void loop() {
-}
-
-#else
 
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
@@ -200,4 +188,3 @@ void loop() {
 
 	delay(10);
 }
-#endif

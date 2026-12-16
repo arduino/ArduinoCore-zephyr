@@ -23,8 +23,12 @@ Install the ArduinoBLE library once:
 arduino-cli lib install ArduinoBLE
 ```
 
-Use a loader built without the zephyr-ble snippet: ArduinoBLE needs the HCI
-raw interface, which that snippet turns off.
+The sketch needs a loader built without the rui-api snippet: ArduinoBLE needs
+the HCI raw interface, which that snippet turns off.
+
+```shell
+./extra/build.sh rak4631
+```
 
 ## Usage
 

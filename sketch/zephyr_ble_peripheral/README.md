@@ -17,13 +17,11 @@ The same example on ArduinoBLE is [ble_peripheral](../ble_peripheral).
 
 ## Build
 
-The sketch needs a loader built with the zephyr-ble snippet:
+The sketch needs a loader built with the rui-api snippet:
 
 ```shell
-./extra/build.sh rak4631 -S zephyr-ble
+./extra/build.sh rak4631 -S rui-api
 ```
-
-Without it, the sketch only prints how to build that loader.
 
 ## Usage
 
