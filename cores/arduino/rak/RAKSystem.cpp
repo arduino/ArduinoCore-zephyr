@@ -10,6 +10,7 @@
  */
 
 #include <rak/settings.h>
+#include <rak/system.h>
 #include <rak/RAKSystem.h>
 
 ::arduino::String rak::RAKSystem::firmwareVersion::get() {
@@ -92,4 +93,12 @@ const ::arduino::String rak::RAKSystem::lorawanVersion::get() {
 
 	rak_setting_get(RAK_SETTING_LORAWAN_VERSION, buf, sizeof(buf));
 	return buf;
+}
+
+void rak::RAKSystem::reboot() {
+	rak_system_reboot();
+}
+
+void rak::RAKSystem::restoreDefault() {
+	rak_system_restore_default();
 }

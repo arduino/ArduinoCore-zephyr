@@ -11,6 +11,17 @@
 		zephyr,lorawan-transceiver = &lora;
 		lora-basics-modem-context-partition = &lora_context_partition;
 	};
+
+	/*
+	 * api.system.bat: the battery divider of the WisBlock base board on
+	 * WB_A0 (1.5 MOhm / 2.5 MOhm).
+	 */
+	rak_vbatt: rak-vbatt {
+		compatible = "voltage-divider";
+		io-channels = <&adc 3>;
+		output-ohms = <1500000>;
+		full-ohms = <2500000>;
+	};
 };
 
 /*

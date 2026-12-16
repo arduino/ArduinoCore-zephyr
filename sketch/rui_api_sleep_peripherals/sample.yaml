@@ -1,0 +1,10 @@
+# Copyright (c) 2026 RAKwireless Technology Limited
+# Author: sercan.erat@rakwireless.com
+# SPDX-License-Identifier: Apache-2.0
+
+sample:
+  name: rui_api_sleep_peripherals
+tests:
+  rak.sketch.rui_api_sleep_peripherals:
+    platform_allow: rak4631/nrf52840
+    filter: CONFIG_RAK_RUI_API

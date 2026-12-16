@@ -814,6 +814,11 @@ mps2_an386.menu.debug.false=Standard
 mps2_an386.menu.debug.true=Debug
 mps2_an386.menu.debug.true.build.zsk_args.debug=-debug
 
+# Sketches select the pinout with the matching WISBLOCK_BASE_* macro.
+mps2_an386.menu.baseboard.none=None (no baseboard macro)
+mps2_an386.menu.baseboard.rak19007=RAK19007
+mps2_an386.menu.baseboard.rak19007.build.extra_flags=-DWISBLOCK_BASE_19007
+
 mps2_an386.build.zephyr_target=mps2/an386
 mps2_an386.build.zephyr_args=
 mps2_an386.build.zephyr_hals=cmsis_6

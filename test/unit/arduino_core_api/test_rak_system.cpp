@@ -10,6 +10,7 @@
 #include <errno.h>
 
 #include <CppUTest/TestHarness.h>
+#include <rak/pword.h>
 #include <rak/settings.h>
 #include <rzi/version.h>
 #include <zephyr/toolchain.h>
@@ -61,6 +62,29 @@ TEST(RakSystem, defaults_then_set) {
 
 	CHECK_TRUE(api.system.hwModel.set("my model"));
 	STRCMP_EQUAL("my model", api.system.modelId.get().c_str());
+}
+
+TEST(RakSystem, restore_default) {
+	char pword[RAK_PWORD_MAX_LEN + 1];
+
+	CHECK_TRUE(api.system.firmwareVersion.set("1.2.3"));
+	CHECK_TRUE(api.system.cliVersion.set("4.5.6"));
+	CHECK_TRUE(api.system.modelId.set("my model"));
+	CHECK_TRUE(api.system.pword.set("12345678"));
+
+	api.system.restoreDefault();
+
+	STRCMP_EQUAL("ARDUINO_ZEPHYR_" KERNEL_VERSION_STRING "_" CONFIG_BOARD,
+				 api.system.firmwareVersion.get().c_str());
+	STRCMP_EQUAL(RZI_VERSION_STRING, api.system.cliVersion.get().c_str());
+	STRCMP_EQUAL(CONFIG_BOARD, api.system.modelId.get().c_str());
+	LONGS_EQUAL(0, rak_pword_get(pword, sizeof(pword)));
+	STRCMP_EQUAL("00000000", pword);
+}
+
+// The QEMU board has no battery
+TEST(RakSystem, battery_without_a_divider) {
+	DOUBLES_EQUAL(0.0, api.system.bat.get(), 0.0);
 }
 
 TEST_GROUP(RakSettings){};

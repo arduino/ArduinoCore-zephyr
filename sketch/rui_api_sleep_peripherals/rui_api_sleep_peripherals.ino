@@ -7,25 +7,12 @@
 /*
  * Shows how api.system.sleep.all() handles the peripherals. Serial1, Serial2,
  * Wire, SPI, the ADC and the PWM are used, and all() puts them to sleep with
- * the device.
+ * the device. Needs the loader built with the rui-api snippet (-S rui-api).
  *
  * Measure the sleep current on battery: USB keeps the 16 MHz clock running.
  */
 
 #include <Arduino.h>
-
-#if !defined(CONFIG_RAK_RUI_API)
-
-void setup() {
-	Serial.begin(115200);
-	delay(2000);
-	Serial.println("Build the loader with rui-api: extra/build.sh <board> -S rui-api");
-}
-
-void loop() {
-}
-
-#else
 
 #include <SPI.h>
 #include <Wire.h>
@@ -173,5 +160,3 @@ void loop() {
 	snprintf(line, sizeof(line), "Wakeup callback: called %d times", wakeup_count);
 	print_line();
 }
-
-#endif

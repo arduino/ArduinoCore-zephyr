@@ -14,19 +14,6 @@
 
 #include <Arduino.h>
 
-#if !defined(CONFIG_RAK_RUI_API)
-
-void setup() {
-	Serial.begin(115200);
-	delay(2000);
-	Serial.println("Build the loader with rui-api: extra/build.sh <board> -S rui-api");
-}
-
-void loop() {
-}
-
-#else
-
 #define SLEEP_TIME_MS 10000
 
 void setup() {
@@ -54,5 +41,3 @@ void loop() {
 	delay(1000);
 	digitalWrite(LED_BUILTIN, LOW);
 }
-
-#endif

@@ -16,15 +16,25 @@ that holds a <name>.ino file is compiled with 'arduino-cli compile
 with or without the rui-api snippet. The base
 board is passed as the 'baseboard' board option (menu.baseboard in
 boards.txt), which selects the WISBLOCK_BASE_* macro the sketches use.
+
+A sketch that needs a certain board or loader has a sample.yaml with
+Twister's 'platform_allow', such as rak4631/nrf52840, and 'filter', such
+as CONFIG_RAK_RUI_API. It is skipped if the board is not listed or the
+Kconfig of the loader does not match.
 """
 
 import subprocess
 import sys
 from pathlib import Path
 
+import yaml
 from west import log
+from west.util import west_topdir
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Twister's parser, so that the filters have the same syntax as in Zephyr
+sys.path.insert(0, f"{west_topdir()}/zephyr/scripts/pylib/twister")
+import expr_parser
 import rak_utils as utils
 
 DEFAULT_BOARD = "rak4631"
@@ -59,7 +69,8 @@ class SketchCheck(utils.CheckCommand):
 
     def do_run(self, args, unknown_args):
         variant = utils.board_property(args.board, "build.variant")
-        if not variant:
+        target = utils.board_property(args.board, "build.zephyr_target")
+        if not variant or not target:
             log.die(f"Board '{args.board}' not found in boards.txt / boards.local.txt")
 
         options = []
@@ -73,7 +84,23 @@ class SketchCheck(utils.CheckCommand):
                 "Build the loader first: ./extra/build.sh <target>"
             )
 
-        sketches = _find_sketches()
+        config_file = utils.REPO_ROOT / "firmwares" / variant / "loader.config"
+        if not config_file.is_file():
+            log.die(
+                f"No loader.config for variant '{variant}'. "
+                "Build the loader first: ./extra/build.sh <target>"
+            )
+        config = _read_config(config_file)
+
+        sketches = []
+        for sketch in _find_sketches():
+            if _is_allowed(sketch, target, config):
+                sketches.append(sketch)
+            else:
+                name = sketch.relative_to(SKETCH_DIR).as_posix()
+                log.inf(
+                    f"Skipping {name}: its sample.yaml excludes this board or loader"
+                )
         if not sketches:
             log.wrn("No sketches found in sketch/, nothing to compile.")
             return
@@ -114,3 +141,34 @@ def _find_sketches():
     return sorted(
         p.parent for p in SKETCH_DIR.rglob("*.ino") if p.stem == p.parent.name
     )
+
+
+def _read_config(file):
+    """Kconfig values of a .config file, such as {"CONFIG_LLEXT": "y"}."""
+    config = {}
+    for line in file.read_text().splitlines():
+        name, sep, value = line.partition("=")
+        if sep and name.startswith("CONFIG_"):
+            config[name] = value.strip('"')
+    return config
+
+
+def _is_allowed(sketch, target, config):
+    """True if a test in the sketch's sample.yaml allows the board and loader.
+
+    A sketch without a sample.yaml is always allowed, and so is a test
+    without the key in question.
+    """
+    file = sketch / "sample.yaml"
+    if not file.is_file():
+        return True
+
+    for test in yaml.safe_load(file.read_text())["tests"].values():
+        boards = test.get("platform_allow", [target])
+        if isinstance(boards, str):
+            boards = boards.split()
+        if target in boards and (
+            "filter" not in test or expr_parser.parse(test["filter"], config, None)
+        ):
+            return True
+    return False

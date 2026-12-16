@@ -80,6 +80,19 @@ int rak_pword_set(const char *pword) {
 	return 0;
 }
 
+int rak_pword_reset(void) {
+	int rc = rzi_storage_delete(PWORD_NS, PWORD_KEY);
+
+	if (rc != 0 && rc != -RZI_ERR_NOT_FOUND) {
+		LOG_ERR("Failed to delete %s/%s: %s", PWORD_NS, PWORD_KEY, rzi_err_str(rc));
+		return -EIO;
+	}
+
+	rc = rzi_at_set_password(PWORD_DEFAULT);
+
+	return rc == 0 ? 0 : -EIO;
+}
+
 void rak_pword_lock(bool locked) {
 	rzi_at_set_locked(locked);
 }

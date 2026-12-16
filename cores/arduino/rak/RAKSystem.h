@@ -14,8 +14,10 @@
 
 #include <api/String.h>
 
+#include <rak/RAKBattery.h>
 #include <rak/RAKPword.h>
 #include <rak/RAKSleep.h>
+#include <rak/RAKTimer.h>
 
 /**
  * @defgroup rak_system RAK System
@@ -219,8 +221,32 @@ public:
 	repoInfo repoInfo;               /**< Zephyr repository version. */
 	rziVersion rziVersion;           /**< RZI version. */
 	lorawanVersion lorawanVersion;   /**< LoRaWAN stack version. */
+	RAKBattery bat;                  /**< Battery voltage. */
 	RAKPword pword;                  /**< AT command port password. */
 	RAKSleep sleep;                  /**< Sleep functions. */
+	RAKTimer timer;                  /**< Timers. */
+
+	/**
+	 * @brief Resets the device; does not return.
+	 *
+	 * Call flush() on the serial ports first: the reset cuts off the output
+	 * still being sent.
+	 */
+	void reboot();
+
+	/**
+	 * @brief Deletes every setting kept in flash, so that the defaults apply
+	 *        again.
+	 *
+	 * These are the strings given to a @c set() method, the AT password, the
+	 * values stored by AT commands, and the LoRaWAN keys and configuration.
+	 * The LoRaWAN session ends first, which takes up to 10 seconds during a
+	 * join or an uplink.
+	 *
+	 * @note Call reboot() afterwards: until then, the AT command service and
+	 *       the LoRaWAN stack keep some of the old values in RAM.
+	 */
+	void restoreDefault();
 };
 
 } // namespace rak

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <zephyr/dt-bindings/adc/adc.h>
+
 /*
  * The sketch partition lives on the simulated flash, whose storage is the
  * last 512 KB of SRAM. With memory-region set, Zephyr does not erase it at
@@ -52,6 +54,55 @@
 	};
 };
 
+/*
+ * The GPIO inputs of the QEMU machine always read 0. The WisBlock IO pins sit
+ * on an emulated controller instead, whose inputs follow the pull resistor.
+ */
+/ {
+	wisblock_gpio: wisblock-gpio@33335000 {
+		compatible = "zephyr,gpio-emul";
+		reg = <0x33335000 0x1000>; /* unused, the core tells ports apart by it */
+		label = "wisblock-gpio";
+		gpio-controller;
+		#gpio-cells = <2>;
+		ngpios = <9>;
+		gpio-line-names = "WB_IO1", "WB_IO2", "WB_IO3", "WB_IO4",
+				  "WB_IO5", "WB_IO6", "WB_IO7", "WB_A0", "WB_A1";
+		rising-edge;
+		falling-edge;
+		high-level;
+		low-level;
+		status = "okay";
+	};
+
+	/* Same full scale (3.6 V) and resolution as on the RAK4631 */
+	wisblock_adc: wisblock-adc {
+		compatible = "zephyr,adc-emul";
+		nchannels = <2>;
+		ref-internal-mv = <600>;
+		#io-channel-cells = <1>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		channel@0 {
+			reg = <0>;
+			zephyr,gain = "ADC_GAIN_1_6";
+			zephyr,reference = "ADC_REF_INTERNAL";
+			zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+			zephyr,resolution = <12>;
+		};
+
+		channel@1 {
+			reg = <1>;
+			zephyr,gain = "ADC_GAIN_1_6";
+			zephyr,reference = "ADC_REF_INTERNAL";
+			zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+			zephyr,resolution = <12>;
+		};
+	};
+};
+
 /* Arduino API pin mappings */
 / {
 	zephyr,user {
@@ -74,7 +125,22 @@
 				    <&gpio_led0 0>,	/* D16 - USERLED0 */
 				    <&gpio_led0 1>,	/* D17 - USERLED1 */
 				    <&gpio_button 0>,	/* D18 - USERPB0 */
-				    <&gpio_button 1>;	/* D19 - USERPB1 */
+				    <&gpio_button 1>,	/* D19 - USERPB1 */
+				    <&wisblock_gpio 0 0>,	/* D20 - WB_IO1 */
+				    <&wisblock_gpio 1 0>,	/* D21 - WB_IO2 */
+				    <&wisblock_gpio 2 0>,	/* D22 - WB_IO3 */
+				    <&wisblock_gpio 3 0>,	/* D23 - WB_IO4 */
+				    <&wisblock_gpio 4 0>,	/* D24 - WB_IO5 */
+				    <&wisblock_gpio 5 0>,	/* D25 - WB_IO6 */
+				    <&wisblock_gpio 6 0>,	/* D26 - WB_IO7 */
+				    <&wisblock_gpio 7 0>,	/* D27 - WB_A0 */
+				    <&wisblock_gpio 8 0>;	/* D28 - WB_A1 */
+
+		adc-pin-gpios = <&wisblock_gpio 7 0>,	/* A0 - D27 */
+				<&wisblock_gpio 8 0>;	/* A1 - D28 */
+
+		io-channels = <&wisblock_adc 0>,	/* A0 - WB_A0 */
+			      <&wisblock_adc 1>;	/* A1 - WB_A1 */
 
 		serials = <&uart0>, <&uart1>; /* 'Serial' (zephyr,console), 'Serial1' */
 		i2cs = <&i2c_shield0>; /* 'Wire' */
