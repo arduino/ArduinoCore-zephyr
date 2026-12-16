@@ -26,6 +26,15 @@
 };
 
 / {
+	/* GPIO placeholder for the analog-only header pins A0/A1 (no GPIO) */
+	gpio_invalid: gpio@deadbeef {
+		compatible = "vnd,gpio";
+		gpio-controller;
+		reg = <0xdeadbeef 0x1000>;
+		#gpio-cells = <0x2>;
+		status = "okay";
+	};
+
 	zephyr,user {
 		digital-pin-gpios =
 			<&gpio4 3  GPIO_ACTIVE_HIGH>, /* D0  = P4_3  (LPUART2 RX) */
@@ -45,11 +54,111 @@
 			<&gpio4 0  GPIO_ACTIVE_HIGH>, /* D14 = P4_0  (I2C SDA) */
 			<&gpio4 1  GPIO_ACTIVE_HIGH>, /* D15 = P4_1  (I2C SCL) */
 			<&gpio0 23 GPIO_ACTIVE_HIGH>, /* D16 = P0_23 (SW2, shared with A5) */
-			<&gpio0 6  GPIO_ACTIVE_HIGH>; /* D17 = P0_6  (SW3) */
+			<&gpio0 6  GPIO_ACTIVE_HIGH>, /* D17 = P0_6  (SW3) */
+			<&gpio_invalid 0 0>,          /* D18 = A0 (ADC0_A0, analog only) */
+			<&gpio_invalid 1 0>,          /* D19 = A1 (ADC0_B0, analog only) */
+			<&gpio0 14 GPIO_ACTIVE_HIGH>, /* D20 = P0_14 (A2) */
+			<&gpio0 22 GPIO_ACTIVE_HIGH>, /* D21 = P0_22 (A3) */
+			<&gpio0 15 GPIO_ACTIVE_HIGH>; /* D22 = P0_15 (A4) */
 		builtin-led-gpios = <&gpio0 10 GPIO_ACTIVE_LOW>, <&gpio0 27 GPIO_ACTIVE_LOW>, <&gpio1 2 GPIO_ACTIVE_LOW>;
 		cdc-acm-serial = <&board_cdc_acm_uart>; /* 'Serial' object is managed by SerialUSB */
 		serials = <&flexcomm4_lpuart4>; /* 'Serial1' onwards */
 		i2cs = <&flexcomm2_lpi2c2>;
 		spis = <&flexcomm1_lpspi1>;
+
+		/*
+		 * A0-A5 on the Arduino header (J4 pins 2/4/6/8/10/12). A0/A1 are the
+		 * analog-only pads ADC0_A0/ADC0_B0 and use gpio_invalid placeholders,
+		 * so the core's A0..A5 names follow the header.
+		 */
+		io-channels = <&lpadc0 0>, <&lpadc0 1>, <&lpadc0 2>,
+			      <&lpadc0 3>, <&lpadc0 4>, <&lpadc0 5>;
+		adc-pin-gpios = <&gpio_invalid 0 0>, /* A0 = D18 (analog only) */
+				<&gpio_invalid 1 0>, /* A1 = D19 (analog only) */
+				<&gpio0 14 0>, /* A2 = D20 */
+				<&gpio0 22 0>, /* A3 = D21 */
+				<&gpio0 15 0>, /* A4 = D22 */
+				<&gpio0 23 0>; /* A5 = D16 (SW2) */
+
+		/*
+		 * pwm-pin-gpios entries are paired with pwms entries by index.
+		 * D12/D13 are also SPI MISO/SCK, so analogWrite() on them can't be
+		 * used together with SPI in the same sketch. D9/D6 drive the active-low
+		 * LED_RED/LED_BLUE, so a higher duty cycle makes the LED dimmer.
+		 *
+		 * D10 (CT0_MAT3) is not exposed: a CTimer reserves one of its four
+		 * match channels as the period channel, so only three of ctimer0's
+		 * MAT0-3 can be PWM outputs. D9/D13/D12 (MAT0-2) are kept.
+		 *
+		 * All channels use PWM_POLARITY_NORMAL; duty cycles were checked
+		 * with a logic analyzer on every pin.
+		 */
+		pwms = <&ctimer0_pwm 0 PWM_HZ(500) PWM_POLARITY_NORMAL>, /* D9  CT0_MAT0 */
+		       <&ctimer1_pwm 0 PWM_HZ(500) PWM_POLARITY_NORMAL>, /* D6  CT1_MAT0 */
+		       <&ctimer0_pwm 1 PWM_HZ(500) PWM_POLARITY_NORMAL>, /* D13 CT0_MAT1 */
+		       <&ctimer0_pwm 2 PWM_HZ(500) PWM_POLARITY_NORMAL>, /* D12 CT0_MAT2 */
+		       <&sc_timer 5 PWM_HZ(500) PWM_POLARITY_NORMAL>,    /* D3  SCT0_OUT5 */
+		       <&ctimer3_pwm 3 PWM_HZ(500) PWM_POLARITY_NORMAL>; /* D5  CT3_MAT3 */
+		pwm-pin-gpios = <&gpio0 10 0>, /* D9 */
+				<&gpio1 2  0>, /* D6 */
+				<&gpio0 25 0>, /* D13 */
+				<&gpio0 26 0>, /* D12 */
+				<&gpio1 23 0>, /* D3 */
+				<&gpio1 21 0>; /* D5 */
 	};
+};
+
+/*
+ * A0/A1 channels. The per-channel "arduino" pinctrl state is dropped: the core
+ * picks its pin by counting io-channels entries on the same ADC, and A0/A1 have
+ * no pin to list, which would shift A2-A5 onto the wrong pins. On MCXN the ADC
+ * input and GPIO share mux 0, so that state only changed pad flags.
+ */
+&lpadc0 {
+	/delete-property/ pinctrl-1;
+	pinctrl-names = "default";
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_EXTERNAL0";
+		zephyr,vref-mv = <3300>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+		zephyr,input-positive = <MCUX_LPADC_CH0A>;  /* A0, J4 pin 2 */
+	};
+
+	channel@1 {
+		reg = <1>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_EXTERNAL0";
+		zephyr,vref-mv = <3300>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+		zephyr,input-positive = <MCUX_LPADC_CH0B>;  /* A1, J4 pin 4 */
+	};
+};
+
+/*
+ * The timer drivers apply the "default" pinctrl state when analogWrite() first
+ * initializes them. Point it at an empty group so that only the pin being
+ * written is muxed, through its entry in the per-channel "arduino" state;
+ * otherwise analogWrite() on D9 would also take D12/D13 (SPI MISO/SCK) away
+ * from SPI. NXP pinctrl needs a phandle here, so "pinctrl-0 = <>" can't be used.
+ */
+&pinctrl {
+	pinmux_arduino_pwm_none: pinmux_arduino_pwm_none {
+	};
+};
+
+&ctimer0_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
+};
+
+&ctimer1_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
+};
+
+&ctimer3_pwm {
+	pinctrl-0 = <&pinmux_arduino_pwm_none>;
 };
