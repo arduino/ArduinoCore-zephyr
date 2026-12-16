@@ -24,7 +24,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 - <<'PY'
@@ -67,7 +67,12 @@ jobs:
           if not has_text(os.environ.get('PR_BODY')):
               errors.append('PR description must not be empty.')
 
-          commits_range = f"{os.environ['BASE_SHA']}..{os.environ['HEAD_SHA']}"
+          # The event's base.sha can be stale (e.g. on the extra event sent
+          # after a force-push), which would pull base branch history into
+          # the range: compute the fork point from the current base branch.
+          base_sha = git('merge-base', f"origin/{os.environ['BASE_REF']}",
+                         os.environ['HEAD_SHA']).strip()
+          commits_range = f"{base_sha}..{os.environ['HEAD_SHA']}"
 
           # Merge commits pull unrelated history into the range; report them
           # and stop, the other checks are meaningless until the branch is
