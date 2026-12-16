@@ -12,18 +12,32 @@
 # under tools/. Only local tags are considered: fetch them first.
 #
 # Exit status is 1 if any tool needs a tag, 0 otherwise.
+#
+# With --fingerprints, print instead a JSON object describing each tool's
+# inputs, for CI to track which tools need a tag (exit status 0):
+#
+#   {"tools": {"<tool>": {"fingerprint": "<at ref>",
+#                         "tagged-version": "X.Y.Z",
+#                         "tagged-fingerprint": "<at that tag>"}}}
+#
+# The tagged fields are omitted for tools without a tag. A fingerprint is a
+# hash of the git objects of the tool's inputs listed above: it changes
+# whenever any of them changes, whatever the commit history.
 
 set -e
 
 VERBOSE=0
+FINGERPRINTS=0
 REF=HEAD
 for arg in "$@"; do
 	case "$arg" in
 		-v) VERBOSE=1 ;;
+		--fingerprints) FINGERPRINTS=1 ;;
 		-h|--help)
-			echo "Usage: $0 [-v] [ref]"
-			echo "  -v   print per-tool commit lists, ready to use in a release message"
-			echo "  ref  revision to check (default: HEAD)"
+			echo "Usage: $0 [-v | --fingerprints] [ref]"
+			echo "  -v              print per-tool commit lists, ready to use in a release message"
+			echo "  --fingerprints  print the tools' fingerprints as JSON"
+			echo "  ref             revision to check (default: HEAD)"
 			exit 0 ;;
 		*) REF="$arg" ;;
 	esac
@@ -69,6 +83,13 @@ dep_paths() {
 	git show "$1:$2/go.mod" | sed -n 's/.*=> *\.\.\/\([^ \t]*\).*/tools\/\1/p' | grep -v 'tools/.*\.\.' || true
 }
 
+# hash of the git objects of the inputs of tool dir $2 at $1
+fingerprint() {
+	local paths
+	mapfile -t paths < <(echo "$2"; dep_paths "$1" "$2"; pkg_paths "$1")
+	git ls-tree -r "$1" -- "${paths[@]}" | sha256sum | cut -c1-16
+}
+
 # latest release tag of tool $1 reachable from $REF (empty if none)
 latest_tag() {
 	git tag --merged "$REF" --list "tools/$1/*" --sort=-v:refname | grep -E "^tools/$1/[0-9]+\.[0-9]+\.[0-9]+$" | head -1 || true
@@ -81,6 +102,19 @@ tool_dirs() {
 		git cat-file -e "$REF:$dir/go.mod" 2>/dev/null && echo "$dir"
 	done
 }
+
+if [ "$FINGERPRINTS" = 1 ]; then
+	json='{}'
+	while read -r dir; do
+		name=${dir#tools/}
+		tag=$(latest_tag "$name")
+		json=$(jq -c --arg n "$name" --arg fp "$(fingerprint "$REF" "$dir")" \
+			--arg tv "${tag##*/}" --arg tfp "${tag:+$(fingerprint "$tag" "$dir")}" \
+			'.[$n] = {fingerprint: $fp} + (if $tv == "" then {} else {"tagged-version": $tv, "tagged-fingerprint": $tfp} end)' <<<"$json")
+	done < <(tool_dirs)
+	jq '{tools: .}' <<<"$json"
+	exit 0
+fi
 
 mapfile -t PKG_PATHS < <(pkg_paths "$REF")
 
