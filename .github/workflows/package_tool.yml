@@ -113,8 +113,26 @@ jobs:
           mkdir -p snippets/tools snippets/metadata
           extra/package_tool.sh tools/${{ matrix.tool }} ${{ matrix.version }}
           mv distrib/*.json snippets/tools/
-          # metadata dir is empty, but is still required to preserve the
-          # directory structure in the generated artifacts
+          # metadata dir may stay empty, but is still required to preserve
+          # the directory structure in the generated artifacts
+
+      # Report the tool's fingerprint at this tag to ci-builds, which tracks
+      # which tools need a new tag (see extra/check_tool_tags.sh). Prereleases
+      # are not tracked.
+      - name: Prepare tool fingerprint
+        if: startsWith(github.ref, 'refs/tags/tools/')
+        env:
+          TOOL: ${{ matrix.tool }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -o pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Prerelease $VERSION, not tracked"; exit 0; }
+          extra/check_tool_tags.sh --fingerprints "$GITHUB_SHA" |
+            jq --arg t "$TOOL" --arg v "$VERSION" \
+              '{tools: {($t): {"tagged-version": $v, "tagged-fingerprint": (.tools[$t].fingerprint // error("no fingerprint for \($t)"))}}}' \
+              > "$RUNNER_TEMP/tool-fingerprints.json"
+          mv "$RUNNER_TEMP/tool-fingerprints.json" snippets/metadata/
+          cat snippets/metadata/tool-fingerprints.json
 
       - name: Upload tool artifact
         uses: actions/upload-artifact@v7
