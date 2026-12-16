@@ -23,17 +23,17 @@ as CONFIG_RAK_RUI_API. It is skipped if the board is not listed or the
 Kconfig of the loader does not match.
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 import yaml
 from west import log
+from west.util import west_topdir
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Twister's parser, so that the filters have the same syntax as in Zephyr
-sys.path.insert(0, f"{os.environ['ZEPHYR_BASE']}/scripts/pylib/twister")
+sys.path.insert(0, f"{west_topdir()}/zephyr/scripts/pylib/twister")
 import expr_parser
 import rak_utils as utils
 
