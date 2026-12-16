@@ -105,7 +105,7 @@ void NetworkInterface::setMACAddress(const uint8_t *mac) {
 	net_if_up(netif); // Bring the interface back up after changing the MAC address
 }
 
-int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask) {
+int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask, uint32_t timeout_ms) {
 	if (!net_if_is_up(netif)) {
 		net_if_up(netif);
 	}
@@ -120,7 +120,7 @@ int NetworkInterface::begin(bool blocking, uint64_t additional_event_mask) {
 	int ret = 0;
 	if (blocking && netif->config.dhcpv4.state != NET_DHCPV4_BOUND) {
 		ret = net_mgmt_event_wait_on_iface(netif, NET_EVENT_IPV4_DHCP_BOUND, NULL, NULL, NULL,
-										   K_SECONDS(10));
+										   K_MSEC(timeout_ms));
 	}
 	return (ret == 0) ? 1 : 0;
 }
