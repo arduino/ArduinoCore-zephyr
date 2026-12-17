@@ -2,7 +2,7 @@
 
 How a board that boots the loader through MCUboot gets a new image, and which component decides
 what at each step. It covers the loader USB DFU (`loader/dfu_flash_updates.c`), the MCUboot hooks
-built into MCUboot from `loader/mcuboot_hooks/`, and the loader-side confirm
+built into MCUboot from `mcuboot/hooks/`, and the loader-side confirm
 (`loader/mcuboot_confirm.c`).
 
 The hooks assume a swap mode (`swap-using-offset`, `swap-using-move` or `swap-scratch`) with

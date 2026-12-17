@@ -25,7 +25,7 @@ if(SB_CONFIG_BOOTLOADER_MCUBOOT)
   # the MCUboot hooks (DFU boot mode, update policy, double tap) are an extra
   # module of the MCUboot image, each one built only when the variant's
   # mcuboot.conf turns it on
-  set(mcuboot_EXTRA_ZEPHYR_MODULES ${CMAKE_CURRENT_LIST_DIR}/mcuboot_hooks
+  set(mcuboot_EXTRA_ZEPHYR_MODULES ${CMAKE_CURRENT_LIST_DIR}/../mcuboot/hooks
     CACHE INTERNAL "Arduino MCUboot hooks")
 
   # configured shields are for the loader only
