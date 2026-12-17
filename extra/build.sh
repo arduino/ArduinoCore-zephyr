@@ -193,7 +193,7 @@ if [ -f ${VARIANT_DIR}/sysbuild.conf ]; then
 fi
 
 # Run the main build process
-west build -d ${BUILD_DIR} -b ${target} --sysbuild loader "${args[@]}" "${sysbuild_args[@]}" "${debug_args[@]}"
+west build -d ${BUILD_DIR} -S arduino-core -b ${target} --sysbuild loader "${args[@]}" "${sysbuild_args[@]}" "${debug_args[@]}"
 
 # The images built by sysbuild, as "<name> <build_dir>" lines from domains.yaml,
 # the default (loader) image first. LOADER_DIR is the loader's own build tree.
