@@ -25,7 +25,8 @@
 #  - ARTIFACTS: list of artifacts, including the "zephyr" umbrella artifact
 #  - PACKAGE_DATA: ARTIFACTS entries, each requiring the builds of its boards
 #  - SUB_ARCHES: list of architectures the artifacts are built for
-#  - CI_BUILDS_URL: latest ci-builds index for this branch (official repo only)
+#  - CI_BUILDS_URL: latest ci-builds index for this branch (official repo only),
+#    or the one in the CI_BUILDS_URL_OVERRIDE variable, if set (for forks)
 #
 # Each entry of ALL_BOARD_DATA, PACKAGE_DATA and ALL_BOARD_FQBNS has an 'id'
 # naming the job built from it: "build-<board>", "package-<artifact>" and
@@ -78,8 +79,10 @@ PACKAGE_DATA=$(jq -c --argjson artifacts "$ARTIFACTS" '. as $boards | $artifacts
 	})' <<< ${ALL_BOARD_DATA})
 SUB_ARCHES=$(jq -c 'map(.subarch) | unique' <<< ${ALL_BOARD_DATA})
 
-CI_BUILDS_URL=
-if [[ "$GITHUB_REPOSITORY" == "arduino/ArduinoCore-zephyr" ]]; then
+CI_BUILDS_URL=${CI_BUILDS_URL_OVERRIDE:-}
+if [ -n "$CI_BUILDS_URL" ]; then
+	echo "::notice::Using repo-specified ci-builds index at $CI_BUILDS_URL"
+elif [[ "$GITHUB_REPOSITORY" == "arduino/ArduinoCore-zephyr" ]]; then
 	# for pull requests and pushes to the official Arduino repo, use the latest ci-built core as a reference
 	CI_BUILDS_URL="https://arduino.github.io/core-ci-builds/package_arduino_zephyr_${CORE_BRANCH}_ci_index.json"
 	if ! wget -q --method=HEAD "$CI_BUILDS_URL" >& /dev/null ; then

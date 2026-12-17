@@ -82,6 +82,7 @@ jobs:
       - name: Identify core version and board set
         env:
           PINNED_CORE_VERSION: ${{ inputs.core-version }}
+          CI_BUILDS_URL_OVERRIDE: ${{ vars[format('CI_BUILDS_URL_{0}', github.base_ref || github.ref_name)] || vars.CI_BUILDS_URL }}
         run: |
           extra/ci_get_build_info.sh $HEAD_REF
 
