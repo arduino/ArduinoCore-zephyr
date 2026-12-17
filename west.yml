@@ -55,6 +55,23 @@ manifest:
       url: https://github.com/CANnectivity/cannectivity.git
       revision: main
 
+    # Arduino fork v2.5.1-arduino3: upstream 68bde436 + mcu-tools/mcuboot#2751
+    - name: mcuboot
+      remote: arduino
+      revision: v2.5.1-arduino3
+      path: bootloader/mcuboot
+
+    # Overrides the hal_microchip of zephyr's west.yml (upstream e33b6fce):
+    # the PIC32CK SG/GC SoC and drivers in zephyr need headers not upstream
+    # yet (e.g. pic32ck_sg_gc.h). Drop it once Zephyr updates hal_microchip
+    # in its own west.yml.
+    - name: hal_microchip
+      revision: 85efcd78a5d77c3d8b514e5bfecefe581cef9c73
+      url: https://github.com/Zephyr4Microchip/microchip-hal
+      path: modules/hal/microchip
+      groups:
+        - hal
+
     - name: rzi
       remote: RAKwireless
       revision: arduino/zephyr-v4.5.0

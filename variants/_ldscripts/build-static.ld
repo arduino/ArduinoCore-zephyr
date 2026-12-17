@@ -82,12 +82,30 @@ SECTIONS {
         __exidx_end = .;
     } >FLASH
 
+    /* Sketches use the loader's TLS block via the definitions in tls-syms.S.
+     * ld computes TLS offsets as sym - segment start + aligned TCB size
+     * (on ARM/AArch64), or 0 without a TLS segment: anchoring the .tbss at
+     * __loader_tls_base (that TCB size, also set in tls-syms.S) makes
+     * references to loader TLS symbols land where the loader defined them. */
+    .tbss __loader_tls_base : {
+        __loader_tls_start = .;
+        KEEP(*(.tbss.__loader_tls))
+        __loader_tls_end = .;
+
+        /* TLS layout is defined in the loader, sketches can't add new symbols there.
+         * Any extra TLS input gets mapped here and is caught by the ASSERT below. */
+        *(.tdata .tdata.* .gnu.linkonce.td.*)
+        *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon)
+    }
+    ASSERT(SIZEOF(.tbss) > 0, "tls-syms.S has no TLS anchor: regenerate the variant's tls-syms.S with extra/gen_provides.py -T")
+    ASSERT(SIZEOF(.tbss) == __loader_tls_end - __loader_tls_start, "unsupported TLS in sketch: own __thread variables, or libc functions with TLS not exported by the loader (e.g. asctime, drand48)")
+
     _sidata = LOADADDR(.data);
 
     .data : {
         . = ALIGN(4);
         _sdata = .;
-        *(.data .data.* .tdata*)
+        *(.data .data.*)
         /* Zephyr iterable RW objects (._k_*, ._net_buf_pool, ...): entry_point()
            copies only _sdata.._edata, an orphan section would start as garbage */
         INPUT_SECTION_FLAGS(SHF_WRITE) *(._*.static.*)
@@ -100,7 +118,7 @@ SECTIONS {
     .bss : {
         . = ALIGN(4);
         _sbss = .;
-        *(.bss .bss.* .tbss* COMMON)
+        *(.bss .bss.* COMMON)
         *(.noinit .noinit.*)
         . = ALIGN(4);
         _ebss = .;

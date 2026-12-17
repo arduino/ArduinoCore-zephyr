@@ -22,6 +22,9 @@
 #include <zephyr/dfu/flash_img.h>
 #include <zephyr/logging/log.h>
 #include "../cores/arduino/zephyr_sketch_header.h"
+#if defined(CONFIG_USB_DFU_WINUSB_MSOS2)
+#include "../cores/arduino/usb_dfu_msosv2.h"
+#endif
 LOG_MODULE_REGISTER(dfu_flash_updates);
 
 #include "dfu_flash_updates.h"
@@ -52,7 +55,7 @@ bool check_dfu_mode_requested(void) {
  * flash_img writes it, whatever the swap state. */
 static uint32_t slot1_image_start(void) {
 #if defined(CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET)
-	return DT_PROP(DT_MTD_FROM_FIXED_PARTITION(DT_NODELABEL(slot1_partition)), erase_block_size);
+	return DT_PROP(DT_GPARENT(DT_NODELABEL(slot1_partition)), erase_block_size);
 #else
 	return 0;
 #endif
@@ -226,80 +229,105 @@ USBD_DFU_DEFINE_IMG(sketch_image, "sketch", &user_sketch_data, dfu_flash_read, d
 #define UPDATE_PARTITION_ID PARTITION_ID(slot1_partition)
 
 /* Dynamic "sketch" alternate of a squashed image, written to the MCUboot
- * secondary slot like the complete image. The host sends the whole image: the
- * flash layout of the running image (sketch_offset, erase_size, sketch_blocks,
- * from retrieve_flash_info()) tells where the sketch starts, and the loader
- * region before it is compared with slot1 and only rewritten where it differs.
- * A blind skip is not enough: after a swap slot1 holds the previous image
- * one sector lower, and after an image with a different loader slot1 holds
- * that loader, so slot1 would end up with an image MCUboot rejects. */
+ * secondary slot like the complete image. The host sends the whole image; the
+ * flash layout of the running image (sketch_offset, erase_size, from
+ * retrieve_flash_info()) tells where the sketch starts.
+ *
+ * The loader region between the header and the sketch is skipped when slot1
+ * already holds the running image: a USB update copies slot1 to slot0 and
+ * leaves it there, so slot1 has the same loader at the same place. Otherwise
+ * (an OTA swap left the previous image in slot1, a board flashed without
+ * slot1, a scrambled slot1) it is written from the stream like the rest.
+ * Nothing checks that the skipped bytes equal the incoming loader: the host
+ * picks this alternate only when the loader versions match, and MCUboot
+ * rejects (and erases) a slot1 image whose hash does not match. */
 struct sketch_dfu_state {
 	uint32_t current_offset;
 	/* leading pad bytes of a .dfu image still to drop */
 	uint32_t skip;
-	/* slot1 prepared for this download */
-	bool started;
+	/* the loader region is written too, slot1 does not hold it */
+	bool write_loader;
 };
 
 static struct sketch_dfu_state dfu_state = {.current_offset = 0};
 
-/* One erase block of the loader region, buffered to compare it with slot1 */
-#define GAP_SECTOR_MAX DT_PROP_OR(DT_GPARENT(DT_NODELABEL(slot1_partition)), erase_block_size, 4096)
-#define GAP_CMP_CHUNK  256
+/* MCUboot TLV area, as written by imgtool */
+#define IMAGE_TLV_INFO_MAGIC 0x6907
+#define IMAGE_TLV_SHA256     0x10
+#define IMAGE_HASH_LEN       32
 
-static struct {
-	uint8_t buf[GAP_SECTOR_MAX] __aligned(4);
-	uint32_t fill;
-	uint32_t rewritten;
-	uint32_t skipped;
-} gap;
+/* The image hash TLV of the image at 'off' in flash area 'id' */
+static int image_hash(uint8_t id, uint32_t off, uint8_t hash[IMAGE_HASH_LEN]) {
+	const struct flash_area *fa;
 
-static int gap_flush(const struct flash_area *fa, uint32_t off, uint32_t sector) {
-	uint8_t tmp[GAP_CMP_CHUNK];
-	bool equal = true;
-	bool erased = true;
-	int err;
+	struct {
+		uint32_t magic;
+		uint32_t load_addr;
+		uint16_t hdr_size;
+		uint16_t protect_tlv_size;
+		uint32_t img_size;
+	} hdr;
 
-	for (uint32_t i = 0; i < gap.fill && (equal || erased); i += GAP_CMP_CHUNK) {
-		uint32_t n = MIN(GAP_CMP_CHUNK, gap.fill - i);
+	struct {
+		uint16_t magic;
+		uint16_t tlv_tot;
+	} info;
 
-		err = flash_area_read(fa, off + i, tmp, n);
-		if (err) {
-			return err;
-		}
-		equal = equal && memcmp(tmp, &gap.buf[i], n) == 0;
-		for (uint32_t j = 0; erased && j < n; j++) {
-			erased = tmp[j] == 0xff;
-		}
+	struct {
+		uint8_t type;
+		uint8_t pad;
+		uint16_t len;
+	} tlv;
+
+	uint32_t pos, end;
+	int rc = flash_area_open(id, &fa);
+
+	if (rc) {
+		return rc;
 	}
 
-	if (equal) {
-		gap.skipped++;
-	} else {
-		if (gap.fill != sector) {
-			LOG_ERR("Loader region end 0x%08x not sector aligned", off + gap.fill);
-			return -EINVAL;
-		}
-		if (!erased) {
-			err = flash_area_erase(fa, off, sector);
-			if (err) {
-				return err;
-			}
-		}
-		err = flash_area_write(fa, off, gap.buf, sector);
-		if (err) {
-			return err;
-		}
-		gap.rewritten++;
+	rc = -ENOENT;
+	if (flash_area_read(fa, off, &hdr, sizeof(hdr)) || hdr.magic != MCUBOOT_IMAGE_MAGIC) {
+		goto out;
 	}
 
-	gap.fill = 0;
-	return 0;
+	/* The hash is in the unprotected TLV area, after the protected one */
+	pos = off + hdr.hdr_size + hdr.img_size + hdr.protect_tlv_size;
+	if (flash_area_read(fa, pos, &info, sizeof(info)) || info.magic != IMAGE_TLV_INFO_MAGIC) {
+		goto out;
+	}
+
+	end = MIN(pos + info.tlv_tot, fa->fa_size);
+	for (pos += sizeof(info); pos + sizeof(tlv) <= end; pos += sizeof(tlv) + tlv.len) {
+		if (flash_area_read(fa, pos, &tlv, sizeof(tlv))) {
+			break;
+		}
+		if (tlv.type == IMAGE_TLV_SHA256 && tlv.len == IMAGE_HASH_LEN) {
+			rc = flash_area_read(fa, pos + sizeof(tlv), hash, IMAGE_HASH_LEN);
+			break;
+		}
+	}
+out:
+	flash_area_close(fa);
+	return rc;
+}
+
+/* slot1 holds the running image, where this alternate writes it */
+static bool slot1_holds_running_image(uint32_t img_start) {
+	uint8_t h0[IMAGE_HASH_LEN];
+	uint8_t h1[IMAGE_HASH_LEN];
+
+	return image_hash(PARTITION_ID(slot0_partition), 0, h0) == 0 &&
+		   image_hash(PARTITION_ID(slot1_partition), img_start, h1) == 0 &&
+		   memcmp(h0, h1, IMAGE_HASH_LEN) == 0;
 }
 
 /* Check the layout and prepare slot1, before the first byte of the image is written */
 static int sketch_update_start(const struct flash_area *fa, uint32_t img_start,
-							   uint32_t usable_size, uint32_t start_offset) {
+							   uint32_t usable_size, uint32_t start_offset,
+							   struct sketch_dfu_state *data, const uint8_t *hdr,
+							   uint32_t hdr_len) {
+	struct squashed_layout_info info;
 	int err;
 
 	if (sketch_layout.sketch_offset == 0) {
@@ -307,17 +335,22 @@ static int sketch_update_start(const struct flash_area *fa, uint32_t img_start,
 		return -EINVAL;
 	}
 
-	if (sketch_layout.erase_size > GAP_SECTOR_MAX) {
-		LOG_ERR("Erase size 0x%x larger than the loader region buffer", sketch_layout.erase_size);
-		return -ENOTSUP;
-	}
-
-	/* The incoming sketch may be larger or smaller than the installed one:
-	 * its end is checked while it is written (case 3). */
 	if (start_offset >= usable_size) {
 		LOG_ERR("Sketch offset exceeds partition size");
 		return -ENOSPC;
 	}
+
+	/* Before anything in slot1 is erased. The loader region is kept only if
+	 * slot1 holds the running image and the incoming image has its layout
+	 * (the host sends this alternate only with the running loader). */
+	data->write_loader = true;
+	if (hdr_len >= SQUASHED_LAYOUT_INFO_OFFSET + sizeof(info)) {
+		memcpy(&info, &hdr[SQUASHED_LAYOUT_INFO_OFFSET], sizeof(info));
+		data->write_loader = info.sketch_offset != sketch_layout.sketch_offset ||
+							 info.erase_size != sketch_layout.erase_size ||
+							 !slot1_holds_running_image(img_start);
+	}
+	LOG_INF("Loader region %s", data->write_loader ? "written" : "kept");
 
 	/* Clear a stale trailer left by a previous update so
 	 * boot_request_upgrade() writes a fresh one for this
@@ -339,24 +372,12 @@ static int sketch_update_start(const struct flash_area *fa, uint32_t img_start,
 		}
 	}
 
-	LOG_INF("Erase header (1) 0x%08x bytes at offset 0x%08x", sketch_layout.erase_size, img_start);
+	/* The other blocks are erased as the write reaches them */
 	err = flash_area_erase(fa, img_start, sketch_layout.erase_size);
 	if (err) {
 		LOG_ERR("Flash area erase failed (%d)", err);
-		return err;
 	}
-
-	if (start_offset > 0) {
-		LOG_INF("Erase sketch initial block (2) 0x%08x bytes at offset 0x%08x",
-				sketch_layout.erase_size, img_start + start_offset);
-		err = flash_area_erase(fa, img_start + start_offset, sketch_layout.erase_size);
-		if (err) {
-			LOG_ERR("Flash area erase failed - 2 (%d)", err);
-			return err;
-		}
-	}
-
-	return 0;
+	return err;
 }
 
 static int dynamic_flash_write(void *const priv, const uint32_t block, const uint16_t size,
@@ -366,7 +387,6 @@ static int dynamic_flash_write(void *const priv, const uint32_t block, const uin
 	int err = 0;
 
 	if (size == 0) {
-		LOG_INF("Loader region: %u sectors kept, %u rewritten", gap.skipped, gap.rewritten);
 		return 0;
 	}
 
@@ -375,35 +395,26 @@ static int dynamic_flash_write(void *const priv, const uint32_t block, const uin
 		return -EINVAL;
 	}
 
-	/* The sketch region starts at the erase block holding the first byte of
-	 * the sketch: when it is shared with the end of the loader, that block is
-	 * erased and rewritten from the host stream as well. */
-	uint32_t start_offset =
-		(sketch_layout.sketch_offset / sketch_layout.erase_size) * sketch_layout.erase_size;
-
 	err = flash_area_open(UPDATE_PARTITION_ID, &fa);
 	if (err) {
 		LOG_ERR("Failed to open flash area (err %d)", err);
 		return err;
 	}
 
-	/* Get hardware write block size directly from the flash device */
 	size_t wbs = flash_get_write_block_size(flash_area_get_device(fa));
 
-	/* With swap-using-offset MCUboot reserves slot1's first flash erase
-	 * block for its swap status; the image itself (what this alternate
-	 * writes) starts right after it instead of at offset 0. */
+	/* With swap-using-offset the image starts one erase block into slot1 */
 	uint32_t img_start = slot1_image_start();
-	/* The image must end before the MCUboot trailer. */
+	/* The image must end before the MCUboot trailer */
 	uint32_t usable_size = (uint32_t)slot1_trailer_offset(fa) - img_start;
+	/* The erase block holding the first byte of the sketch: when it is shared
+	 * with the end of the loader, it is rewritten from the stream as well */
+	uint32_t start_offset =
+		(sketch_layout.sketch_offset / sketch_layout.erase_size) * sketch_layout.erase_size;
 
 	if (block == 0) {
 		data->current_offset = 0;
 		data->skip = dfu_image_pad(buf, size, img_start);
-		data->started = false;
-		gap.fill = 0;
-		gap.rewritten = 0;
-		gap.skipped = 0;
 	}
 
 	uint32_t buf_offset = MIN(size, data->skip);
@@ -411,80 +422,58 @@ static int dynamic_flash_write(void *const priv, const uint32_t block, const uin
 
 	data->skip -= buf_offset;
 
-	if (remaining_size > 0 && !data->started) {
-		err = sketch_update_start(fa, img_start, usable_size, start_offset);
+	/* Before the first byte of the image: check the layout, prepare slot1 */
+	if (remaining_size > 0 && data->current_offset == 0) {
+		err = sketch_update_start(fa, img_start, usable_size, start_offset, data, &buf[buf_offset],
+								  remaining_size);
 		if (err) {
 			goto end;
 		}
-		data->started = true;
 	}
 
+	/* Where the stream is written again after the header */
+	uint32_t resume = data->write_loader ? sketch_layout.erase_size : start_offset;
+
 	while (remaining_size > 0) {
-		uint32_t write_offset;
 		uint32_t process_size;
 
-		/* Case 1: Header region */
-		if (data->current_offset < sketch_layout.erase_size) {
-			process_size = MIN(remaining_size, sketch_layout.erase_size - data->current_offset);
-			write_offset = img_start + data->current_offset;
-		}
-		/* Case 2: Loader region between header and sketch (compared, see gap_flush) */
-		else if (data->current_offset < start_offset) {
-			process_size = MIN(remaining_size, MIN(start_offset - data->current_offset,
-												   sketch_layout.erase_size - gap.fill));
-			memcpy(&gap.buf[gap.fill], &buf[buf_offset], process_size);
-			gap.fill += process_size;
+		/* Loader region kept: skip it in the stream */
+		if (data->current_offset >= sketch_layout.erase_size && data->current_offset < resume) {
+			process_size = MIN(remaining_size, resume - data->current_offset);
 			data->current_offset += process_size;
 			buf_offset += process_size;
 			remaining_size -= process_size;
-
-			if (gap.fill == sketch_layout.erase_size || data->current_offset == start_offset) {
-				err = gap_flush(fa, img_start + data->current_offset - gap.fill,
-								sketch_layout.erase_size);
-				if (err) {
-					LOG_ERR("Loader region update failed (%d)", err);
-					goto end;
-				}
-			}
 			continue;
 		}
-		/* Case 3: Sketch region */
-		else {
-			if (data->current_offset >= usable_size) {
-				LOG_ERR("Write offset 0x%08x exceeds partition size", data->current_offset);
-				err = -ENOSPC;
+
+		if (data->current_offset >= usable_size) {
+			LOG_ERR("Write offset 0x%08x exceeds partition size", data->current_offset);
+			err = -ENOSPC;
+			goto end;
+		}
+
+		uint32_t write_offset = img_start + data->current_offset;
+
+		process_size = MIN(remaining_size, usable_size - data->current_offset);
+		/* Never cross into an erase block that is not erased yet */
+		process_size = MIN(process_size, sketch_layout.erase_size -
+											 (data->current_offset % sketch_layout.erase_size));
+
+		/* Erase each block after the header as the write reaches it */
+		if (data->current_offset >= sketch_layout.erase_size &&
+			data->current_offset % sketch_layout.erase_size == 0) {
+			err = flash_area_erase(fa, write_offset, sketch_layout.erase_size);
+			if (err) {
+				LOG_ERR("Flash erase failed at offset 0x%08x (%d)", write_offset, err);
 				goto end;
-			}
-
-			write_offset = img_start + data->current_offset;
-			process_size = MIN(remaining_size, usable_size - data->current_offset);
-			/* Never cross into an erase block that is not erased yet. */
-			process_size = MIN(process_size, sketch_layout.erase_size -
-												 (data->current_offset % sketch_layout.erase_size));
-
-			/* Erase dynamically as we cross into a new block */
-			if (data->current_offset > start_offset &&
-				(data->current_offset % sketch_layout.erase_size == 0)) {
-				LOG_INF("Dynamically erasing block of size 0x%08x at offset 0x%08x",
-						sketch_layout.erase_size, write_offset);
-				err = flash_area_erase(fa, write_offset, sketch_layout.erase_size);
-				if (err) {
-					LOG_ERR("Dynamic flash area erase failed at offset 0x%08x (%d)", write_offset,
-							err);
-					goto end;
-				}
 			}
 		}
 
-		/*
-		 * Round up length to align with hardware write block size.
-		 * Extra uninitialized trailing bytes from buf will be written to flash.
-		 */
-		size_t write_len = ROUND_UP(process_size, wbs);
-
-		err = flash_area_write(fa, write_offset, &buf[buf_offset], write_len);
+		/* Rounded up to the write block size: the trailing bytes of buf are
+		 * written too */
+		err = flash_area_write(fa, write_offset, &buf[buf_offset], ROUND_UP(process_size, wbs));
 		if (err) {
-			LOG_ERR("Flash write failed at offset 0x%08x (len %zu)", write_offset, write_len);
+			LOG_ERR("Flash write failed at offset 0x%08x", write_offset);
 			goto end;
 		}
 
@@ -596,6 +585,14 @@ static void dfu_update(void) {
 	}
 
 	usbd_device_set_code_triple(&dfu_usbd, USBD_SPEED_FS, 0, 0, 0);
+
+#if defined(CONFIG_USB_DFU_WINUSB_MSOS2)
+	err = arduino_dfu_msos_register(&dfu_usbd, false);
+	if (err != 0) {
+		LOG_ERR("Failed to register DFU Microsoft OS descriptors (%d)", err);
+		return;
+	}
+#endif
 
 	err = usbd_init(&dfu_usbd);
 	if (err) {

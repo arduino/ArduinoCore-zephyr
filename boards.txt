@@ -205,10 +205,11 @@ frdm_mcxn947.build.board=FRDM_MCXN947
 frdm_mcxn947.upload_port.0.vid=0x1fc9
 frdm_mcxn947.upload_port.0.pid=0x0143
 frdm_mcxn947.upload.target=mcxn947vdf
+frdm_mcxn947.upload.linkserver_device=MCXN947:FRDM-MCXN947
+frdm_mcxn947.programmer.default=pyocd
 
 frdm_mcxn947.upload.tool=pyocd
 frdm_mcxn947.upload.tool.default=pyocd
-frdm_mcxn947.upload.protocol=
 frdm_mcxn947.upload.transport=
 frdm_mcxn947.upload.use_1200bps_touch=false
 frdm_mcxn947.upload.wait_for_upload_port=false
@@ -730,6 +731,99 @@ ventunoq.bootloader.target=stm32h5f5xx
 
 ##########################################################################################
 
+seeed_xiao_ble.name=Seeed Studio XIAO nRF52840
+seeed_xiao_ble.build.core=arduino
+seeed_xiao_ble.build.crossprefix=arm-zephyr-eabi-
+seeed_xiao_ble.build.compiler_path={runtime.tools.arm-zephyr-eabi-1.0.1.path}/bin/
+
+seeed_xiao_ble.menu.debug.false=Standard
+seeed_xiao_ble.menu.debug.true=Debug
+seeed_xiao_ble.menu.debug.true.build.zsk_args.debug=-debug
+
+seeed_xiao_ble.menu.link_mode.dynamic=Dynamic
+seeed_xiao_ble.menu.link_mode.static=Static
+seeed_xiao_ble.menu.link_mode.static.build.link_mode=static
+seeed_xiao_ble.menu.link_mode.static.upload.extension=bin-zsk.bin
+
+seeed_xiao_ble.build.zephyr_target=xiao_ble
+seeed_xiao_ble.build.zephyr_args=
+seeed_xiao_ble.build.zephyr_hals=hal_nordic
+seeed_xiao_ble.build.zephyr_toolchain=arm-zephyr-eabi
+seeed_xiao_ble.build.artifact=zephyr_contrib
+seeed_xiao_ble.build.variant=xiao_ble_nrf52840
+
+seeed_xiao_ble.build.extra_flags=
+seeed_xiao_ble.build.postbuild.cmd="{tools.imgtool.path}/{tools.imgtool.cmd}" exit
+seeed_xiao_ble.build.board=SEEED_XIAO_NRF52840
+seeed_xiao_ble.upload_port.0.vid=0x2886
+seeed_xiao_ble.upload_port.0.pid=0x8044
+seeed_xiao_ble.upload_port.1.vid=0x2886
+seeed_xiao_ble.upload_port.1.pid=0x0045
+seeed_xiao_ble.upload_port.2.vid=0x2886
+seeed_xiao_ble.upload_port.2.pid=0x0044
+
+seeed_xiao_ble.upload.tool=adafruit-nrfutil
+seeed_xiao_ble.upload.tool.default=adafruit-nrfutil
+seeed_xiao_ble.upload.protocol=
+seeed_xiao_ble.upload.transport=
+seeed_xiao_ble.upload.use_1200bps_touch=true
+seeed_xiao_ble.upload.wait_for_upload_port=true
+seeed_xiao_ble.upload.native_usb=true
+seeed_xiao_ble.upload.offset=0x0
+
+seeed_xiao_ble.build.ota.magic=0x28868044
+seeed_xiao_ble.build.ota.sketch_offset={loader.maximum_size}
+seeed_xiao_ble.recipe.hooks.objcopy.postobjcopy.4.pattern="{tools.adafruit-nrfutil.cmd}" dfu genpkg --dev-type 0x0052 --application "{build.path}/{build.project_name}.{upload.extension}-bundle.bin" "{build.path}/{build.project_name}.zip"
+
+# Debugging needs an external SWD probe wired to the SWDIO/SWCLK pads on the bottom of the board
+seeed_xiao_ble.debug.tool=gdb
+seeed_xiao_ble.debug.server.openocd.scripts.0=interface/{programmer.protocol}.cfg
+seeed_xiao_ble.debug.server.openocd.scripts.1={programmer.transport_script}
+seeed_xiao_ble.debug.server.openocd.scripts.2=target/nrf52.cfg
+seeed_xiao_ble.debug.cortex-debug.custom.request=attach
+
+##########################################################################################
+
+seeed_xiao_nrf54l15.name=Seeed Studio XIAO nRF54L15
+seeed_xiao_nrf54l15.build.core=arduino
+seeed_xiao_nrf54l15.build.crossprefix=arm-zephyr-eabi-
+seeed_xiao_nrf54l15.build.compiler_path={runtime.tools.arm-zephyr-eabi-1.0.1.path}/bin/
+seeed_xiao_nrf54l15.menu.debug.false=Standard
+seeed_xiao_nrf54l15.menu.debug.true=Debug
+seeed_xiao_nrf54l15.menu.debug.true.build.zsk_args.debug=-debug
+seeed_xiao_nrf54l15.menu.link_mode.dynamic=Dynamic
+seeed_xiao_nrf54l15.menu.link_mode.static=Static
+seeed_xiao_nrf54l15.menu.link_mode.static.build.link_mode=static
+seeed_xiao_nrf54l15.menu.link_mode.static.upload.extension=bin-zsk.bin
+seeed_xiao_nrf54l15.build.zephyr_target=xiao_nrf54l15/nrf54l15/cpuapp
+seeed_xiao_nrf54l15.build.zephyr_args=
+seeed_xiao_nrf54l15.build.zephyr_hals=hal_nordic
+seeed_xiao_nrf54l15.build.zephyr_toolchain=arm-zephyr-eabi
+seeed_xiao_nrf54l15.build.artifact=zephyr_contrib
+seeed_xiao_nrf54l15.build.variant=xiao_nrf54l15_nrf54l15_cpuapp
+seeed_xiao_nrf54l15.build.extra_flags=
+seeed_xiao_nrf54l15.build.postbuild.cmd="{tools.imgtool.path}/{tools.imgtool.cmd}" exit
+seeed_xiao_nrf54l15.build.board=SEEED_XIAO_NRF54L15
+seeed_xiao_nrf54l15.upload_port.0.vid=0x2886
+seeed_xiao_nrf54l15.upload_port.0.pid=0x0066
+seeed_xiao_nrf54l15.upload.tool=pyocd
+seeed_xiao_nrf54l15.upload.tool.default=pyocd
+seeed_xiao_nrf54l15.upload.protocol=
+seeed_xiao_nrf54l15.upload.transport=
+seeed_xiao_nrf54l15.upload.use_1200bps_touch=false
+seeed_xiao_nrf54l15.upload.wait_for_upload_port=false
+seeed_xiao_nrf54l15.upload.native_usb=true
+seeed_xiao_nrf54l15.upload.target=nrf54l
+seeed_xiao_nrf54l15.bootloader.target=nrf54l
+# No working debug setup yet: the bundled OpenOCD needs to be rebuilt with nRF54L support to enable these
+seeed_xiao_nrf54l15.debug.executable=
+#seeed_xiao_nrf54l15.debug.tool=gdb
+#seeed_xiao_nrf54l15.debug.server.openocd.scripts.0=interface/cmsis-dap.cfg
+#seeed_xiao_nrf54l15.debug.server.openocd.scripts.1=target/nrf54l15.cfg
+#seeed_xiao_nrf54l15.debug.cortex-debug.custom.request=attach
+
+##########################################################################################
+
 native_sim.name=Native Simulator (64-bit)
 native_sim.build.core=arduino
 native_sim.build.crossprefix=
@@ -753,6 +847,81 @@ native_sim.upload.tool=
 native_sim.compiler.zephyr.extra_cxxflags=-I{build.variant.path}/libstdc++/include -I{build.variant.path}/libstdc++/target
 native_sim.compiler.zephyr.common_ldflags=-fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-unwind-tables -fno-use-cxa-atexit -nostdlib -no-pie -static -Wl,--no-warn-rwx-segments -Wl,-u,__cxa_allocate_exception -Wl,--build-id=none
 native_sim.compiler.zephyr.extra_ldflags=-lstdc++ -lsupc++ -lc -lgcc
+
+##############################################################################################################
+
+nanoxllink.name=Arduino Nano XL Link
+nanoxllink.build.core=arduino
+nanoxllink.build.crossprefix=arm-zephyr-eabi-
+nanoxllink.build.compiler_path={runtime.tools.arm-zephyr-eabi-1.0.1.path}/bin/
+
+nanoxllink.menu.link_mode.dynamic=Dynamic
+nanoxllink.menu.link_mode.static=Static
+nanoxllink.menu.link_mode.static.build.link_mode=static
+nanoxllink.menu.link_mode.static.upload.extension=bin-zsk.bin
+
+nanoxllink.build.zephyr_target=arduino_nano_xl_link
+nanoxllink.build.zephyr_args=
+nanoxllink.build.zephyr_hals=hal_microchip
+nanoxllink.build.zephyr_toolchain=arm-zephyr-eabi
+nanoxllink.build.artifact=zephyr_main
+nanoxllink.build.variant=arduino_nano_xl_link_pic32ck2051sg01144
+nanoxllink.build.extra_flags=
+nanoxllink.build.board=NANO_XL_LINK
+
+# Loader and sketch squashed into one ECDSA-P256 signed MCUboot image: the
+# squash arguments and build.signing_key (the key given to extra/build.sh
+# --key) come from boards.local.txt, written by extra/build.sh.
+
+nanoxllink.vid.0=0x2341
+nanoxllink.pid.0=0x007e
+nanoxllink.upload_port.0.vid=0x2341
+nanoxllink.upload_port.0.pid=0x007e
+# MCUboot USB DFU (double tap, no valid image) and loader USB DFU (DFU DETACH or
+# 1200-bps touch; same PID as the sketch, told apart by the DFU interface),
+# listed by dfu-discovery; the dfu-util recipes use these PIDs.
+nanoxllink.upload_port.1.vid=0x2341
+nanoxllink.upload_port.1.pid=0x017e
+nanoxllink.upload_port.2.vid=0x2341
+nanoxllink.upload_port.2.pid=0x007e
+
+# Both DFUs write slot1, then MCUboot overwrites slot0 (no swap). The .dfu image
+# starts one erased sector early because swap-using-offset expects the update
+# one sector into slot1. Recipes: platform.txt, "dual_dfu".
+nanoxllink.upload.tool=dfu-util
+nanoxllink.upload.tool.default=dfu-util
+nanoxllink.upload.tool.serial=dfu-util
+nanoxllink.upload.tool.dfu=dfu-util-port
+nanoxllink.upload.protocol=
+nanoxllink.upload.transport=
+# No touch: dfu-util sends DFU DETACH on the serial port's run-time interface
+# and waits for the loader DFU. The DFU devices have no serial port, so
+# arduino-cli's wait for one would always time out (10 s).
+nanoxllink.upload.use_1200bps_touch=false
+nanoxllink.upload.wait_for_upload_port=false
+nanoxllink.upload.native_usb=true
+nanoxllink.upload.artifacts.sketch={build.path}/{build.project_name}.signed.dfu.{upload.extension}
+# Stand-ins for the port properties when no port is detected.
+nanoxllink.upload.port.properties.pid=none
+nanoxllink.upload.port.properties.serialNumber=
+nanoxllink.upload.port.properties.configuration=
+nanoxllink.tools.dfu-util.upload.pattern={tools.dfu-util.dual_dfu.pattern}
+
+nanoxllink.swd_flash.tool=jlink
+nanoxllink.bootloader.target=PIC32CK2051SG
+# Upload Using Programmer: the openocd recipe writes loader and sketch apart,
+# which a squashed image cannot boot (openocd has no PIC32CK flash driver
+# either), so write the signed squashed image to slot0 with J-Link
+nanoxllink.tools.openocd.program.pattern={tools.jlink.program.cmd}
+nanoxllink.program.squashed.image={build.path}/{build.project_name}.signed.{upload.extension}
+nanoxllink.program.squashed.address={loader.address}
+# slot0 and slot1 trailers (last 0x2000 of each 1 MiB slot, see the board dts)
+# and the slot1 image header (at 0 or one sector in), so a bad image cannot
+# fall back to a stale slot1 one through bootstrap
+nanoxllink.program.squashed.erase=0x0C0FE000 0x0C0FFFFF|0x0C1FE000 0x0C1FFFFF|0x0C100000 0x0C101FFF
+nanoxllink.program.squashed.erase.windows=0x0C0FE000 0x0C0FFFFF 0x0C1FE000 0x0C1FFFFF 0x0C100000 0x0C101FFF
+nanoxllink.iap_flash.image={runtime.platform.path}/firmwares/{build.variant}/{burner.basename}.dfu.bin
+nanoxllink.tools.dfu-util.iap_flash.cmd={tools.dfu-util.dual_dfu.iap_flash.pattern}
 
 ##########################################################################################
 

@@ -57,7 +57,7 @@ static void watchdog_feed_thread(void *p1, void *p2, void *p3) {
  * Statically allocate and start the thread at boot with the highest
  * application priority, so a busy sketch does not starve it.
  */
-K_THREAD_DEFINE(wdt_thread_id, 256, watchdog_feed_thread, NULL, NULL, NULL,
+K_THREAD_DEFINE(wdt_thread_id, 512, watchdog_feed_thread, NULL, NULL, NULL,
 				K_HIGHEST_APPLICATION_THREAD_PRIO, 0, 0);
 
 #endif /* CONFIG_WATCHDOG_KEEPALIVE_MS */

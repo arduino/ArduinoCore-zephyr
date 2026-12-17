@@ -7,7 +7,9 @@
 #include <zephyr/fs/fs.h>
 #include <zephyr/sys/reboot.h>
 
+#include <errno.h>
 #include <ota.h>
+#include "ota_write_fs.h"
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(ota_sketch, CONFIG_OTA_LOG_LEVEL);
@@ -16,7 +18,12 @@ LOG_MODULE_REGISTER(ota_sketch, CONFIG_OTA_LOG_LEVEL);
 
 int ota_sketch_ready() {
 	struct fs_dirent entry;
-	int ret;
+	int ret = 0;
+
+	if (ota_write_pending()) {
+		LOG_ERR("update not finished, call ota_write_end() first");
+		return -EBUSY;
+	}
 
 	if (fs_stat(OTA_SKETCH_FILENAME, &entry) < 0) {
 		LOG_WRN("tried to perform an ota without binary present");

@@ -22,6 +22,8 @@ SECTIONS {
         *(.llvmbc)
         *(.llvmcmd)
         *(.eh_frame)
+        /* TLS anchor from tls-syms.S: static links only */
+        *(.tbss.__loader_tls)
     }
 
     .text 0x00000000 : ALIGN(4) {
