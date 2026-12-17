@@ -36,7 +36,7 @@
     {
       "packager": "arduino",
       "name": "sync-zephyr-artifacts",
-      "version": "0.2.4"
+      "version": "0.2.5"
     },
     {
       "packager": "arduino",
@@ -56,17 +56,17 @@
     {
       "packager": "arduino",
       "name": "gen-rodata-ld",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "packager": "arduino",
       "name": "zephyr-check-size",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "packager": "arduino",
       "name": "bin2uf2",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "packager": "arduino",
