@@ -10,3 +10,18 @@ config RAK_ZEPHYR_BLE
 	help
 	  Export the Zephyr Bluetooth host functions a peripheral sketch
 	  uses.
+
+config RAK_EMUL_BT_HCI
+	bool "Emulated Bluetooth controller"
+	default y
+	depends on RAK_ZEPHYR_BLE
+	depends on DT_HAS_RAK_EMUL_BT_HCI_ENABLED
+	select BT_HAS_HCI_VS
+	help
+	  Bluetooth controller without a radio, for the unit tests in QEMU.
+
+# Zephyr defines it only for its own controller
+config BT_CTLR_TX_PWR_DBM
+	int
+	depends on RAK_EMUL_BT_HCI
+	default 0

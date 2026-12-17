@@ -1,7 +1,8 @@
 # zephyr_ble_peripheral
 
-A BLE peripheral built directly on the Zephyr Bluetooth host API, without
-ArduinoBLE. It advertises as `RAK4631` with one service
+A BLE peripheral without ArduinoBLE: `api.ble` sets the name and does the
+advertising, and the Zephyr Bluetooth host API adds the GATT service. It
+advertises as `RAK4631` and has one service
 (`19B10000-E8F2-537E-4F6C-D104768A1214`) that holds a read/write one-byte
 characteristic (`19B10001-E8F2-537E-4F6C-D104768A1214`). Writing a non-zero
 byte turns the green LED (`LED_BUILTIN`) on, writing `0` turns it off. The
@@ -17,13 +18,11 @@ The same example on ArduinoBLE is [ble_peripheral](../ble_peripheral).
 
 ## Build
 
-The sketch needs a loader built with the zephyr-ble snippet:
+The sketch needs a loader built with the rui-api snippet:
 
 ```shell
-./extra/build.sh rak4631 -S zephyr-ble
+./extra/build.sh rak4631 -S rui-api
 ```
-
-Without it, the sketch only prints how to build that loader.
 
 ## Usage
 

@@ -29,5 +29,3 @@ the Zephyr LoRaWAN stack with RZI:
 ```shell
 ./extra/build.sh rak4631
 ```
-
-With the rui-api loader, the sketch only prints how to build the right one.

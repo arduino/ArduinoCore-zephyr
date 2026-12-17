@@ -46,10 +46,8 @@
             "command": "extra/build.sh",
             "args": [
                 "${BOARD_ARD}",
-                // "-S", "rui-api", "opt"
-                "-S", "rui-api", "opt", "debug"
-                // "-S", "zephyr-ble", "rui-api", "opt", "debug"
-                // "-S", "zephyr-ble", "rui-api", "opt"
+                "-S", "rui-api", "opt"
+                // "-S", "rui-api", "opt", "debug"
                 // "-S", "rui-api", "opt", "cpputest"
                 // "-S", "rui-api", "opt"
                 // "-S", "rui-api", "debug"

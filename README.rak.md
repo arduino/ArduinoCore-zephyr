@@ -140,7 +140,8 @@ mkdir -p venv/bin && touch venv/bin/activate  # create an empty venv placeholder
 
 List Zephyr snippets after `-S` to apply them to the loader: `debug`,
 `rui-api` and `opt` come from `snippets/`. `rui-api` also brings in the RZI
-stack. `opt` shrinks the loader (SLID exports, no logging), so list `debug`
+stack and, on rak4631, the Zephyr BLE host: ArduinoBLE needs a loader without
+it. `opt` shrinks the loader (SLID exports, no logging), so list `debug`
 after it. On sysbuild boards such as rak4631 they reach the loader image only,
 not MCUboot.
 
@@ -152,7 +153,6 @@ west patch apply
 ./extra/build.sh rak4631 -S debug         # shell, assertions, runtime stats
 ./extra/build.sh rak4631 -S rui-api debug # RUI API and RZI (USP) LoRaWAN stack as well
 ./extra/build.sh rak4631 -S rui-api opt   # smaller loader
-./extra/build.sh rak4631 -S zephyr-ble    # Zephyr BLE host instead of ArduinoBLE
 ```
 
 ## 4. Memory Footprint Reports
@@ -371,7 +371,8 @@ runs the tests in QEMU on `mps2_an386` and only builds them on hardware
 boards. `west rak-checkall` always runs them on `mps2_an386`, whatever `-b`
 says: once with `-S cpputest` and once with `-S rui-api opt cpputest`. On
 `mps2_an386` the rui-api snippet puts the SX1262 on emulated SPI and GPIO, so RZI
-builds and boots but has no radio.
+builds and boots but has no radio. The Zephyr Bluetooth host runs on an emulated
+controller, where a test connects and disconnects with `rak/emul_bt_hci.h`.
 
 Every command prints a summary line
 (`Checked N file(s): X passed, Y failed - (Z ignored)`) and exits non-zero on

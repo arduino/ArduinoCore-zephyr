@@ -9,8 +9,15 @@
 
 / {
 	chosen {
+		zephyr,bt-hci = &bt_hci_emul;
 		zephyr,lorawan-transceiver = &lora;
 		lora-basics-modem-context-partition = &lora_context_partition;
+	};
+
+	/* QEMU has no Bluetooth radio: only a unit test can connect */
+	bt_hci_emul: bt-hci-emul {
+		compatible = "rak,emul-bt-hci";
+		status = "okay";
 	};
 
 	/*

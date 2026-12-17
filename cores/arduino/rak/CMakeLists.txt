@@ -11,3 +11,4 @@ zephyr_sources_ifdef(CONFIG_RAK_RUI_API
   RAKUnifiedApi.cpp
   zephyrRAKSerial.cpp
 )
+zephyr_sources_ifdef(CONFIG_RAK_ZEPHYR_BLE RAKBle.cpp)

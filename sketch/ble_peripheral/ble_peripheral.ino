@@ -6,6 +6,7 @@
 
 /*
  * BLE peripheral example for the RAK4631.
+ * Needs the loader built without the rui-api snippet.
  *
  * To build this example, you need to install the ArduinoBLE library:
  * arduino-cli lib install ArduinoBLE

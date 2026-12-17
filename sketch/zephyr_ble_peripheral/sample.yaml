@@ -1,0 +1,10 @@
+# Copyright (c) 2026 RAKwireless Technology Limited
+# Author: sercan.erat@rakwireless.com
+# SPDX-License-Identifier: Apache-2.0
+
+sample:
+  name: zephyr_ble_peripheral
+tests:
+  rak.sketch.zephyr_ble_peripheral:
+    platform_allow: rak4631/nrf52840
+    filter: CONFIG_RAK_ZEPHYR_BLE

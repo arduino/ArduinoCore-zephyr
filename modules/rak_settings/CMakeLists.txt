@@ -5,6 +5,7 @@
 zephyr_library()
 zephyr_library_sources(at.c battery.c pword.c settings.c sleep.c system.c)
 zephyr_library_sources_ifdef(CONFIG_RAK_WORKQUEUE timer.c)
+zephyr_library_sources_ifdef(CONFIG_RAK_ZEPHYR_BLE ble.c)
 zephyr_library_sources_ifdef(CONFIG_RZI_LORAWAN lorawan_info.c)
 zephyr_library_sources_ifdef(CONFIG_SHELL rui_shell.c)
 
