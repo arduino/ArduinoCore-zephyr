@@ -330,13 +330,19 @@ static const struct device *gpio_eeprom = DEVICE_DT_GET(DT_NODELABEL(gpio_contro
 static const struct device *fan_pwm = DEVICE_DT_GET(DT_NODELABEL(pwm16));
 static const struct device *fan_tach = DEVICE_DT_GET(DT_NODELABEL(pwm14));
 
+#define FAN_PWM_PERIOD PWM_KHZ(25)
+
+static void fan_set(uint8_t drive) {
+	pwm_set(fan_pwm, 1, FAN_PWM_PERIOD, (uint64_t)FAN_PWM_PERIOD * drive / UINT8_MAX,
+			PWM_POLARITY_NORMAL);
+}
+
 static void on_fan_changed(const struct device *dev, void *user_data) {
 	size_t size = eeprom_target_get_size(dev);
 	/* Read all eeprom memory and backup it */
 	eeprom_target_read_data(dev, 0, backup.fan_control_buffer, size);
 	/* Read fan speed and set PWM value */
-	const uint8_t data = backup.fan_control_buffer[0x30];
-	pwm_set(fan_pwm, 1, PWM_USEC(2550), PWM_USEC(data * 10), PWM_POLARITY_NORMAL);
+	fan_set(backup.fan_control_buffer[0x30]);
 }
 
 static const struct gpio_dt_spec led0g =
@@ -522,8 +528,7 @@ int system_utilities(void) {
 	if (!device_is_ready(fan_pwm)) {
 		return 0;
 	}
-	const uint8_t data = backup.fan_control_buffer[0x30];
-	pwm_set(fan_pwm, 1, PWM_USEC(2550), PWM_USEC(data * 10), PWM_POLARITY_NORMAL);
+	fan_set(backup.fan_control_buffer[0x30]);
 
 	/* TODO Fan TACH input configuration */
 	if (!device_is_ready(fan_tach)) {

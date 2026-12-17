@@ -22,6 +22,11 @@
 	};
 };
 
+/* Fan PWM (loader fixups.c fan_set()): full timer clock for a 25 kHz period */
+&timers16 {
+	st,prescaler = <0>;
+};
+
 &rtc {
     status = "okay";
 
