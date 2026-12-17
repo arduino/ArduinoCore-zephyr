@@ -9,6 +9,12 @@
 # keep waiting for minutes after it finished; gh run download does not retry
 # and cannot extract the artifacts uploaded with 'archive: false'.
 #
+# The REST API lists the artifacts in pages by offset: when other jobs delete
+# artifacts while the pages are read, the following ones shift and some are
+# never seen. Such a list is detected (the total count changes, or does not
+# match the entries read) and read again until it is stable, keeping all the
+# entries seen in any pass.
+#
 # Each artifact is fetched from the REST API, retried on errors, and checked
 # against its digest. Zipped artifacts are extracted, the others (uploaded
 # with 'archive: false') are saved as a file named after the artifact. All
@@ -49,17 +55,42 @@ api() {
 	curl -sSfL --retry 3 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "$@"
 }
 
+# list_pass <file>: append "<id> <digest> <name>" of the non-expired artifacts
+# of the run to <file>. Returns 1 if the list changed while reading its pages,
+# 2 on API errors.
+list_pass() {
+	local page=1 seen=0 total= stable=1 json info count t
+	while : ; do
+		json=$(api "$API/runs/$RUN_ID/artifacts?per_page=100&page=$page") || return 2
+		info=$(jq -r '"\(.artifacts | length) \(.total_count)"' <<< "$json") || return 2
+		read -r count t <<< "$info"
+		[ -n "$total" ] || total=$t
+		[ "$t" -eq "$total" ] || stable=
+		jq -r '.artifacts[] | select(.expired | not) | "\(.id) \(.digest // "-") \(.name)"' <<< "$json" >> "$1" || return 2
+		seen=$((seen + count))
+		[ "$count" -eq 100 ] || break
+		page=$((page + 1))
+	done
+	[ -n "$stable" ] && [ "$seen" -eq "$total" ] || return 1
+}
+
 # "<id> <digest> <name>" of the non-expired artifacts of the run, the latest
 # one for each name
 list_artifacts() {
-	local page=1 count json
-	while : ; do
-		json=$(api "$API/runs/$RUN_ID/artifacts?per_page=100&page=$page") || return 1
-		count=$(jq '.artifacts | length' <<< "$json") || return 1
-		jq -r '.artifacts[] | select(.expired | not) | "\(.id) \(.digest // "-") \(.name)"' <<< "$json" || return 1
-		[ "$count" -eq 100 ] || break
-		page=$((page + 1))
-	done | sort -k1,1nr | sort -s -u -k3,3
+	local pass rc rows=$WORK/list
+	: > "$rows"
+	for pass in $(seq $ATTEMPTS); do
+		rc=0
+		list_pass "$rows" || rc=$?
+		[ "$rc" -ne 2 ] || return 1
+		[ "$rc" -ne 0 ] || break
+		if [ "$pass" -eq $ATTEMPTS ]; then
+			echo "::warning::Artifact list kept changing, it may be incomplete" >&2
+		else
+			sleep 5
+		fi
+	done
+	sort -k1,1nr "$rows" | sort -s -u -k3,3
 }
 
 # download <id> <digest> <name>: download and unpack an artifact to OUT_DIR

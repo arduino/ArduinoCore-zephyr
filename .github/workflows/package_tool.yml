@@ -62,10 +62,6 @@ jobs:
               '{include: [{tool: $tool, version: $version}]}')
             echo "tool_artifact=$TOOL-$VERSION" >> "$GITHUB_OUTPUT"
             echo "is_release=${{ github.repository == 'arduino/ArduinoCore-zephyr' }}" >> "$GITHUB_OUTPUT"
-
-            BRANCH=$(git branch -r --contains HEAD --sort=-committerdate --format='%(refname:short)' | sed 's|origin/||' | grep -v HEAD | head -1)
-            [[ -n "$BRANCH" ]] || { echo "::error::No branch found containing tag ${{ github.ref_name }}"; exit 1; }
-            echo "CORE_BRANCH=${BRANCH}" >> "$GITHUB_OUTPUT"
           else
             # build all tools using commit SHA as version
             VERSION=$(git rev-parse --short ${{ github.event.pull_request.head.sha || 'HEAD' }})
@@ -73,12 +69,12 @@ jobs:
               | jq -Rnc --arg version "$VERSION" '{include: [inputs | {tool: ., version: $version}]}')
             echo "tool_artifact=" >> "$GITHUB_OUTPUT"
             echo "is_release=false" >> "$GITHUB_OUTPUT"
-
-            echo "CORE_BRANCH=${{ github.head_ref || github.ref_name }}" >> "$GITHUB_OUTPUT"
           fi
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
-          echo "CORE_VER=$(extra/get_core_version.sh)" >> "$GITHUB_OUTPUT"
+          # core version and target branch, computed as in the core builds
+          GITHUB_ENV="$RUNNER_TEMP/build_info.env" extra/ci_get_build_info.sh
+          grep -E '^(CORE_VER|CORE_BRANCH)=' "$RUNNER_TEMP/build_info.env" >> "$GITHUB_OUTPUT"
 
       - name: Verify dependabot config
         if: ${{ github.event_name == 'pull_request' }}
@@ -117,8 +113,26 @@ jobs:
           mkdir -p snippets/tools snippets/metadata
           extra/package_tool.sh tools/${{ matrix.tool }} ${{ matrix.version }}
           mv distrib/*.json snippets/tools/
-          # metadata dir is empty, but is still required to preserve the
-          # directory structure in the generated artifacts
+          # metadata dir may stay empty, but is still required to preserve
+          # the directory structure in the generated artifacts
+
+      # Report the tool's fingerprint at this tag to ci-builds, which tracks
+      # which tools need a new tag (see extra/check_tool_tags.sh). Prereleases
+      # are not tracked.
+      - name: Prepare tool fingerprint
+        if: startsWith(github.ref, 'refs/tags/tools/')
+        env:
+          TOOL: ${{ matrix.tool }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -o pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Prerelease $VERSION, not tracked"; exit 0; }
+          extra/check_tool_tags.sh --fingerprints "$GITHUB_SHA" |
+            jq --arg t "$TOOL" --arg v "$VERSION" \
+              '{tools: {($t): {"tagged-version": $v, "tagged-fingerprint": (.tools[$t].fingerprint // error("no fingerprint for \($t)"))}}}' \
+              > "$RUNNER_TEMP/tool-fingerprints.json"
+          mv "$RUNNER_TEMP/tool-fingerprints.json" snippets/metadata/
+          cat snippets/metadata/tool-fingerprints.json
 
       - name: Upload tool artifact
         uses: actions/upload-artifact@v7
