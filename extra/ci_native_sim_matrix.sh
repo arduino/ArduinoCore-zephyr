@@ -5,7 +5,7 @@
 
 # This script computes the native_sim test jobs: one for the loader tests,
 # one per MCUboot upgrade mode for the simulator tests (see
-# ci_mcuboot_sim.sh), and one for
+# tests/mcuboot/run_sim.sh), and one for
 # each board native_sim poses as (see ci_native_sim_lists.sh), that builds the
 # test list of that board.
 #

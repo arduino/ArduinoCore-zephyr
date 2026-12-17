@@ -8,7 +8,7 @@
 # Arduino MCUboot fork). MCUboot is the revision west.yml pins, checked out
 # into build/mcuboot-sim.
 #
-# Usage: ci_mcuboot_sim.sh [[-f] <mode>...]
+# Usage: run_sim.sh [[-f] <mode>...]
 #   -f  fast: the modes after it skip the power-loss tests that interrupt
 #       every flash operation
 #   <mode>: an upgrade mode, swap-offset, swap-move, overwrite-only or

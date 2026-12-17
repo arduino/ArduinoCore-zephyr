@@ -14,7 +14,7 @@
 
 TESTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 FQBN=${FQBN:-arduino-git:zephyr:native_sim}
-CORE_DIR=${CORE_DIR:-$(cd "$TESTS_DIR/../../.." && pwd)}
+CORE_DIR=${CORE_DIR:-$(cd "$TESTS_DIR/../.." && pwd)}
 VARIANT=${VARIANT:-native_sim_native_64}
 EXE=${CORE_DIR}/firmwares/native_sim_native_64/loader.exe
 RUN_TIMEOUT=${RUN_TIMEOUT:-10}
@@ -64,7 +64,7 @@ sketch_id() {
 # cli_property <key>: value of a build property for the native_sim board
 cli_property() {
 	# shellcheck disable=SC2086 # ARDUINO_CLI_FLAGS is a list of arguments
-	arduino-cli compile -b "$FQBN" ${ARDUINO_CLI_FLAGS:-} --show-properties "$TESTS_DIR/exit3" |
+	arduino-cli compile -b "$FQBN" ${ARDUINO_CLI_FLAGS:-} --show-properties "$TESTS_DIR/loader/exit3" |
 		sed -n -e "s|^$1=||p"
 }
 
