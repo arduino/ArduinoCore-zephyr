@@ -5,26 +5,13 @@
 # mcuboot/, like the burner in burner/: prj.conf for every board, plus the
 # board's own boards/<board>.conf and .overlay. Sysbuild would only look for
 # them in loader/sysbuild/mcuboot, so point the MCUboot image to mcuboot/.
-# A variant with its own mcuboot.conf (and mcuboot.overlay) in its directory
-# configures MCUboot by itself, on top of the defaults of MCUboot: it does not
-# use mcuboot/prj.conf, whose USB DFU recovery it replaces.
 if(SB_CONFIG_BOOTLOADER_MCUBOOT)
-  set(arduino_variant_dir ${CMAKE_CURRENT_LIST_DIR}/../variants/${NORMALIZED_BOARD_TARGET})
-  if(EXISTS ${arduino_variant_dir}/mcuboot.conf)
-    set(mcuboot_EXTRA_CONF_FILE ${arduino_variant_dir}/mcuboot.conf
-      CACHE INTERNAL "MCUboot configuration of this variant")
-    if(EXISTS ${arduino_variant_dir}/mcuboot.overlay)
-      set(mcuboot_EXTRA_DTC_OVERLAY_FILE ${arduino_variant_dir}/mcuboot.overlay
-        CACHE INTERNAL "MCUboot devicetree overlay of this variant")
-    endif()
-  else()
-    set(mcuboot_APPLICATION_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
-      CACHE INTERNAL "MCUboot configuration directory")
-  endif()
+  set(mcuboot_APPLICATION_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/../mcuboot
+    CACHE INTERNAL "MCUboot configuration directory")
 
   # the MCUboot hooks (DFU boot mode, update policy, double tap) are an extra
-  # module of the MCUboot image, each one built only when the variant's
-  # mcuboot.conf turns it on
+  # module of the MCUboot image, each one built only when the board's
+  # MCUboot configuration (mcuboot/boards/) turns it on
   set(mcuboot_EXTRA_ZEPHYR_MODULES ${CMAKE_CURRENT_LIST_DIR}/../mcuboot/hooks
     CACHE INTERNAL "Arduino MCUboot hooks")
 
