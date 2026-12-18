@@ -1,4 +1,4 @@
-[![Default branch status](https://github.com/arduino/ArduinoCore-zephyr/actions/workflows/package_core.yml/badge.svg?branch=main&event=push)](https://github.com/arduino/ArduinoCore-zephyr/actions/workflows/package_core.yml)
+[![Default branch status](https://github.com/arduino/ArduinoCore-zephyr/actions/workflows/package_core.yml/badge.svg?branch=main&`event=push)](https://github.com/arduino/ArduinoCore-zephyr/actions/workflows/package_core.yml) ![Tool status](https://img.shields.io/endpoint?url=https://arduino.github.io/core-ci-builds/badges/arduino_zephyr_main_tools.json)
 
 # 🪁 Arduino Core for Zephyr
 
