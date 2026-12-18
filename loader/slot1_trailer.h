@@ -24,4 +24,11 @@ off_t slot1_trailer_offset(const struct flash_area *fa);
  */
 int slot1_erase_trailer(const struct flash_area *fa);
 
+/*
+ * Largest image MCUboot takes in fa, an image starting at img_start: the slot
+ * without the update footer, which already counts the swap sector of
+ * swap-using-offset (the limit extra/build.sh applies), when known.
+ */
+size_t slot1_max_image_size(const struct flash_area *fa, size_t img_start);
+
 #endif

@@ -109,6 +109,11 @@ int ota_write_end(void) {
 	return rc;
 }
 
+int ota_confirm(void) {
+	/* File updates are installed for good, there is nothing to confirm. */
+	return 0;
+}
+
 bool ota_write_pending(void) {
 	return file_path != NULL;
 }
