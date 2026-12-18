@@ -203,7 +203,7 @@
 		zephyr,deferred-init;
 		pinctrl-0 = <>;
 		pinctrl-1 = <>;
-		pinctrl-2 = <&tim3_ch4_pb1 &tim3_ch2_pb5 &tim3_ch1_pc6>;
+		pinctrl-2 = <&tim3_ch4_pb1 &tim3_ch2_pb5>;
 		pinctrl-names = "default", "sleep", "arduino";
 	};
 };
@@ -217,7 +217,7 @@
 		zephyr,deferred-init;
 		pinctrl-0 = <>;
 		pinctrl-1 = <>;
-		pinctrl-2 = <&tim4_ch2_pb7 &tim4_ch3_pg2>;
+		pinctrl-2 = <&tim4_ch2_pb7>;
 		pinctrl-names = "default", "sleep", "arduino";
 	};
 };
@@ -397,17 +397,13 @@
 		       <&pwm3 2 PWM_HZ(500) PWM_POLARITY_NORMAL>,
 		       <&pwm8 4 PWM_HZ(500) (PWM_POLARITY_NORMAL | STM32_PWM_COMPLEMENTARY)>,
 		       <&pwm4 2 PWM_HZ(500) PWM_POLARITY_NORMAL>,
-		       <&pwm12 2 PWM_HZ(500) PWM_POLARITY_NORMAL>,
-		       <&pwm3 1 PWM_HZ(500) PWM_POLARITY_NORMAL>,
-		       <&pwm4 3 PWM_HZ(500) PWM_POLARITY_NORMAL>;
+		       <&pwm12 2 PWM_HZ(500) PWM_POLARITY_NORMAL>;
 
 		pwm-pin-gpios =	<&gpiob 1 0>,
                                 <&gpiob 5 0>,
                                 <&gpiob 2 0>,
                                 <&gpiob 7 0>,
-                                <&gpiob 15 0>,
-                                <&gpioc 6 0>,
-                                <&gpiog 2 0>;
+                                <&gpiob 15 0>;
 
 		analog-switch-gpios = <&gpioi 8 GPIO_ACTIVE_HIGH>;    /* Analog switch for VREF */
 
