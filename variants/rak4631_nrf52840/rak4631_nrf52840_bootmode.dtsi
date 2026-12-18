@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 RAKwireless Technology Limited
+ * Author: sercan.erat@rakwireless.com
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * Retained RAM shared by MCUboot and the loader/sketch:
+ *   0x00  double-tap cookie, double_tap_ret (loader/mcuboot_hooks/double_tap.c)
+ *   0x10  boot mode (1200-bps touch, double tap -> MCUboot serial recovery)
+ *
+ * It lives in the last 32 bytes of SRAM. RAM keeps its content across pin and
+ * software resets and loses it on a power cycle.
+ */
+&sram0 {
+	reg = <0x20000000 (DT_SIZE_K(256) - 32)>;
+};
+
+/ {
+	chosen {
+		zephyr,boot-mode = &boot_mode;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		memory@2003ffe0 {
+			reg = <0x2003ffe0 32>;
+
+			retained_ram: retainedmem {
+				compatible = "zephyr,retained-ram";
+				status = "okay";
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				double_tap_ret: retention@0 {
+					compatible = "zephyr,retention";
+					status = "okay";
+					reg = <0x0 0x4>;
+				};
+
+				/* 4-byte prefix ("RAK4") + 1 boot-mode byte */
+				boot_mode: retention@10 {
+					compatible = "zephyr,retention";
+					status = "okay";
+					reg = <0x10 0x5>;
+					prefix = [52 41 4b 34];
+				};
+			};
+		};
+	};
+};

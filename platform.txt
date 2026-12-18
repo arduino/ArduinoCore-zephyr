@@ -66,7 +66,7 @@ compiler.zephyr.common_ldflags=-fno-exceptions -fno-rtti -fno-threadsafe-statics
 compiler.zephyr.extra_cxxflags=
 compiler.zephyr.extra_ldflags=-lstdc++ -lsupc++ -lm -lgcc -lc
 
-# these can be overriden in boards.txt
+# these can be overridden in boards.txt
 build.extra_flags=
 build.extra_ldflags=
 # native_sim posing as a board: the define with the variant.h of that board
@@ -134,7 +134,7 @@ compiler.objcopy.eep.extra_flags=
 compiler.elf2hex.extra_flags=
 
 # {build.library_discovery_phase} is set to 1 by the builder during library discovery.
-# (this is available since arduino-builder>=1.5.5, keeping the default here for backward compatiblity)
+# (this is available since arduino-builder>=1.5.5, keeping the default here for backward compatibility)
 build.library_discovery_phase=0
 build.library_discovery_phase_flag=-DARDUINO_LIBRARY_DISCOVERY_PHASE={build.library_discovery_phase}
 
@@ -304,7 +304,7 @@ tools.openocd.upload.pattern="{path}/{cmd}" -s "{path}/share/openocd/scripts/" {
 
 tools.openocd.program.params.verbose=-d2
 tools.openocd.program.params.quiet=-d0
-tools.openocd.program.pattern="{path}/{cmd}" {program.verbose} -s "{path}/share/openocd/scripts/" -f interface/{programmer.protocol}.cfg -f "{programmer.transport_script}" {swd_flash.config} -c "set filename0 "{program.artifacts.loader}"" -c "set filename1 "{program.artifacts.sketch}"" -c "set offset [expr {upload.address} + {upload.offset}]" -f "{runtime.platform.path}/debugger/flash_sketch.cfg"
+tools.openocd.program.pattern="{path}/{cmd}" {program.verbose} -s "{path}/share/openocd/scripts/" -f interface/{programmer.protocol}.cfg -f "{programmer.transport_script}" {swd_flash.config} -c "set filename0 "{program.artifacts.loader}"" -c "set filename1 "{program.artifacts.sketch}"" -c "set offset [expr {{upload.address} + {upload.offset}}]" -f "{runtime.platform.path}/debugger/flash_sketch.cfg"
 
 tools.openocd.bootloader.params.verbose=-d2
 tools.openocd.bootloader.params.quiet=-d0
@@ -517,6 +517,41 @@ tools.jlink.swd_flash.cmd.windows="{runtime.platform.path}/debugger/jlink_swd_fl
 program.squashed.erase=
 tools.jlink.program.cmd=sh -c 'f=$(mktemp) || exit 1; { printf "r\nh\n"; IFS="|"; for r in ${1#x}; do printf "erase %s\n" "$r"; done; printf "loadfile \042%s\042 %s\nr\ng\nexit\n" "$2" "$3"; } > "$f"; "$4" -device "$5" -if SWD -speed 4000 -AutoConnect 1 -NoGui 1 -ExitOnError 1 -CommandFile "$f"; rc=$?; rm -f "$f"; exit $rc' jlink "x{program.squashed.erase}" "{program.squashed.image}" "{program.squashed.address}" "{tools.jlink.cmd}" "{bootloader.target}"
 tools.jlink.program.cmd.windows="{runtime.platform.path}/debugger/jlink_program.bat" "{tools.jlink.cmd}" "{bootloader.target}" "{program.squashed.image}" {program.squashed.address} {program.squashed.erase}
+
+
+#
+# MCUmgr WRAPPER
+#
+
+tools.mcumgr.path={runtime.tools.mcumgr.path}
+tools.mcumgr.loader.format=bin
+tools.mcumgr.cmd=mcumgr
+tools.mcumgr.cmd.windows=mcumgr.exe
+tools.mcumgr.conn=--conntype serial --connstring "dev={serial.port},baud=115200,mtu=4096"
+
+tools.mcumgr.loader.cmd="{path}/{cmd}" {conn} image upload -n 1 "{upload.artifacts.loader}"
+# Uploads the loader only if MCUboot reports another hash, or no valid loader.
+tools.mcumgr.loader.update.cmd=sh -c 'h=$("$@" image list | sed -n "/slot=0/,/hash:/s/.*hash: //p"); [ -n "$h" ] && od -An -v -tx1 "$0" | tr -d " \n" | grep -q "$h" && echo "Loader is up to date" || exec "$@" image upload -n 1 "$0"' "{upload.artifacts.loader}" "{path}/{cmd}" {conn}
+tools.mcumgr.loader.update.cmd.windows=powershell -NoProfile -Command '$f = "{upload.artifacts.loader}"; $list = (& "{path}/{cmd}" {conn} image list) -join " "; $h = [regex]::Match($list, "slot=0[^=]*hash: (\w+)").Groups[1].Value; if ($h -and [BitConverter]::ToString([IO.File]::ReadAllBytes($f)).Replace("-", "").Contains($h.ToUpper())) { "Loader is up to date" } else { & "{path}/{cmd}" {conn} image upload -n 1 $f; exit $LASTEXITCODE }'
+tools.mcumgr.sketch.cmd="{path}/{cmd}" {conn} image upload -n 3 "{upload.artifacts.sketch}"
+tools.mcumgr.reset.cmd="{path}/{cmd}" {conn} reset
+tools.mcumgr.iap_flash.cmd={tools.mcumgr.bootloader.pattern}
+
+# arduino-cli never sends the 1200-bps touch for burn-bootloader, so the
+# bootloader pattern sends it itself and waits for MCUboot's port.
+tools.mcumgr.touch.cmd=stty -F {serial.port} 1200
+tools.mcumgr.touch.cmd.macosx=stty -f {serial.port} 1200
+tools.mcumgr.touch.cmd.windows=mode {serial.port} BAUD=1200
+tools.mcumgr.wait.cmd=sleep 2
+tools.mcumgr.wait.cmd.windows=powershell -NoProfile -Command Start-Sleep -Seconds 2
+
+tools.mcumgr.upload.params.verbose=
+tools.mcumgr.upload.params.quiet=
+tools.mcumgr.upload.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {loader.update.cmd} :: run {sketch.cmd} :: run {reset.cmd}
+
+tools.mcumgr.bootloader.params.verbose=
+tools.mcumgr.bootloader.params.quiet=
+tools.mcumgr.bootloader.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {touch.cmd} :: run {wait.cmd} :: run {loader.cmd} :: run {reset.cmd}
 
 
 #
