@@ -21,7 +21,7 @@
 #
 # The expect script of a sketch is the first found of:
 #   - <sketch dir>/test.sh
-#   - ../expect/<sketch id>.sh, the sketch name with '/' replaced by '_'
+#   - expect/<sketch id>.sh, the sketch name with '/' replaced by '_'
 # It is sourced with SKETCH set to the built binary, and checks the loader
 # output with the common.sh helpers. Sketches with no expect script are
 # only compiled.
@@ -63,7 +63,7 @@ shift $((OPTIND - 1))
 # if the sketch has one
 expect_script() {
 	local f
-	for f in "$1/test.sh" "$TESTS_DIR/../expect/$(sketch_id "$2").sh" ; do
+	for f in "$1/test.sh" "$TESTS_DIR/expect/$(sketch_id "$2").sh" ; do
 		if [ -f "$f" ] ; then
 			echo "$f"
 			return

@@ -51,10 +51,10 @@ manifest:
       url: https://github.com/CANnectivity/cannectivity.git
       revision: main
 
-    # Arduino fork v2.5.1-arduino3: upstream 68bde436 + mcu-tools/mcuboot#2751
+    # Arduino fork v2.5.1-arduino4: upstream 68bde436 + mcu-tools/mcuboot#2751
     - name: mcuboot
       remote: arduino
-      revision: v2.5.1-arduino3
+      revision: v2.5.1-arduino4
       path: bootloader/mcuboot
 
     # Overrides the hal_microchip of zephyr's west.yml (upstream e33b6fce):

@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Run the MCUboot simulator (mcuboot/sim) with the core's MCUboot hooks
-# (loader/mcuboot_hooks): the upstream core tests with the hooks built in,
+# (mcuboot/hooks): the upstream core tests with the hooks built in,
 # and the hook tests (sim/tests/arduino.rs, arduino-hooks feature of the
 # Arduino MCUboot fork). MCUboot is the revision west.yml pins, checked out
 # into build/mcuboot-sim.
 #
-# Usage: ci_mcuboot_sim.sh [[-f] <mode>...]
+# Usage: run_sim.sh [[-f] <mode>...]
 #   -f  fast: the modes after it skip the power-loss tests that interrupt
 #       every flash operation
 #   <mode>: an upgrade mode, swap-offset, swap-move, overwrite-only or
@@ -48,7 +48,7 @@ git clean -q -fdx -e /target # the cargo build tree is a cache
 git submodule -q update --init --depth 1 ext/mbedtls-3.6.0
 
 cd sim
-export ARDUINO_MCUBOOT_HOOKS=$CORE_DIR/loader/mcuboot_hooks
+export ARDUINO_MCUBOOT_HOOKS=$CORE_DIR/mcuboot/hooks
 # MCUboot's own messages (mcuboot_sys) are the failures the tests inject
 export RUST_LOG=${RUST_LOG:-error,mcuboot_sys=off}
 export MCUBOOT_RUN_SLOW_TESTS=1
