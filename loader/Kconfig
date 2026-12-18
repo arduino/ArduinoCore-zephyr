@@ -149,3 +149,4 @@ config USB_DEVICE_DFU_PID_OFFSET
 
 rsource "ota/Kconfig"
 rsource "Kconfig.arduino_iotcloud"
+rsource "Kconfig.cacert"

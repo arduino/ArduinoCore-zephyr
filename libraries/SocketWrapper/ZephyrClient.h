@@ -37,6 +37,8 @@ public:
 	int peek() override;
 	void stop() override;
 
+	using ZephyrSocketWrapper::setInsecure;
+
 	operator bool();
 
 	String remoteIP();
