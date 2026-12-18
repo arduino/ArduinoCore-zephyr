@@ -14,40 +14,37 @@ using namespace zephyr::arduino;
 unsigned long pulseIn(pin_size_t pinNumber, uint8_t state, unsigned long timeout) {
 	RETURN_ON_INVALID_PIN(pinNumber, LOW);
 
-	struct k_timer timer;
-	int64_t start, end, delta = 0;
 	const struct gpio_dt_spec *spec = &arduino_pins[pinNumber];
+	int64_t start;
 
 	if (!gpio_is_ready_dt(spec)) {
 		return 0;
 	}
 
-	k_timer_init(&timer, NULL, NULL);
-	k_timer_start(&timer, K_USEC(timeout), K_NO_WAIT);
+	/* One deadline for the whole call, checked in every loop */
+	const int64_t deadline = k_uptime_ticks() + k_us_to_ticks_ceil64(timeout);
 
-	while (gpio_pin_get_dt(spec) == state && k_timer_status_get(&timer) == 0)
-		;
-	if (k_timer_status_get(&timer) > 0) {
-		goto cleanup;
+	/* Wait for the pulse that may already be in progress to end */
+	while (gpio_pin_get_dt(spec) == state) {
+		if (k_uptime_ticks() >= deadline) {
+			return 0;
+		}
 	}
 
-	while (gpio_pin_get_dt(spec) != state && k_timer_status_get(&timer) == 0)
-		;
-	if (k_timer_status_get(&timer) > 0) {
-		goto cleanup;
+	/* Wait for the pulse to start */
+	while (gpio_pin_get_dt(spec) != state) {
+		if (k_uptime_ticks() >= deadline) {
+			return 0;
+		}
 	}
 
+	/* Measure the pulse; one cut off by the timeout counts as no pulse */
 	start = k_uptime_ticks();
-	while (gpio_pin_get_dt(spec) == state && k_timer_status_get(&timer) == 0)
-		;
-	if (k_timer_status_get(&timer) > 0) {
-		goto cleanup;
+	while (gpio_pin_get_dt(spec) == state) {
+		if (k_uptime_ticks() >= deadline) {
+			return 0;
+		}
 	}
-	end = k_uptime_ticks();
 
-	delta = k_ticks_to_us_floor64(end - start);
-
-cleanup:
-	k_timer_stop(&timer);
-	return (unsigned long)delta;
+	return (unsigned long)k_ticks_to_us_floor64(k_uptime_ticks() - start);
 }
