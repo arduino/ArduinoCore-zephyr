@@ -15,8 +15,8 @@ config ARDUINO_MCUBOOT_DFU_BOOT_MODE
 	  watchdog. Without a bootable image, reboot into the same mode.
 
 config ARDUINO_MCUBOOT_DOUBLE_TAP
-	bool "Double tap of the reset button into USB DFU"
-	depends on ARDUINO_MCUBOOT_DFU_BOOT_MODE
+	bool "Double tap of the reset button into USB DFU or serial recovery"
+	depends on ARDUINO_MCUBOOT_DFU_BOOT_MODE || BOOT_SERIAL_BOOT_MODE
 	depends on $(dt_nodelabel_enabled,double_tap_ret)
 	help
 	  A second reset-button press within 500 ms sets the bootloader boot
