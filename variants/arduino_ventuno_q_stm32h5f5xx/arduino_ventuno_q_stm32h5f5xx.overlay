@@ -47,6 +47,44 @@
 	status = "okay";
 };
 
+&uart5_rx_pb5 {
+	bias-pull-up;
+};
+
+&uart5 {
+	status = "okay";
+	zephyr,deferred-init;
+	pinctrl-0 = <&uart5_tx_pb6 &uart5_rx_pb5>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+};
+
+&uart7_rx_pb3 {
+	bias-pull-up;
+};
+
+&uart7 {
+	status = "okay";
+	zephyr,deferred-init;
+	pinctrl-0 = <&uart7_tx_pb4 &uart7_rx_pb3>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+};
+
+
+&usart1_rx_pb15 {
+	bias-pull-up;
+};
+
+&usart1 {
+	status = "okay";
+	zephyr,deferred-init;
+	pinctrl-0 = <&usart1_tx_pb14 &usart1_rx_pb15>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+};
+
+
 &spi2 {
 	zephyr,deferred-init;
 	st,gpio-control;
@@ -350,7 +388,7 @@
 
 		arduino,router-serial = <&board_cdc_acm_uart>; /* 'Serial' is provided by the Monitor */
 		cdc-acm-serial = <&board_cdc_acm_uart>;
-		serials = <&usart3>;
+		serials = <&usart3>, <&uart5>, <&uart7>, <&usart1>;
 
 		i2cs = <&i2c4>, <&i2c3>, <&i2c2>;
 		spis = <&spi2>, <&spi3>;
