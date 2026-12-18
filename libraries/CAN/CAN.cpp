@@ -162,8 +162,67 @@ template <typename MsgType> int arduino::ZephyrCAN::_write_impl(MsgType const &m
 	frame.dlc = can_bytes_to_dlc(msg.data_length);
 	memcpy(frame.data, msg.data, msg.data_length);
 
-	int ret = can_send(_dev, &frame, K_MSEC(100), NULL, NULL);
-	return (ret == 0) ? 1 : -1;
+	k_spinlock_key_t key = k_spin_lock(&_tx_lock);
+	TxState const state = _tx_state;
+	if (state == TxState::Idle) {
+		_tx_state = TxState::Pending;
+	}
+	k_spin_unlock(&_tx_lock, key);
+
+	if (state == TxState::Aborted) {
+		/* A timed-out frame is still unacknowledged on the bus. */
+		return -ETIMEDOUT;
+	}
+	if (state != TxState::Idle) {
+		return 0;
+	}
+
+	int64_t const deadline = k_uptime_get() + TX_TIMEOUT_MS;
+	int ret = can_send(_dev, &frame, K_MSEC(TX_TIMEOUT_MS), _tx_callback, this);
+	if (ret != 0) {
+		/* A rejected send does not retain the callback context. */
+		key = k_spin_lock(&_tx_lock);
+		_tx_state = TxState::Idle;
+		k_spin_unlock(&_tx_lock, key);
+		return ret == -EAGAIN ? 0 : ret;
+	}
+
+	/*
+	 * Poll for completion: _tx_callback will update the TX state when
+	 * the transmission completes.
+	 */
+	for (;;) {
+		key = k_spin_lock(&_tx_lock);
+		if (_tx_state == TxState::Completed) {
+			ret = _tx_status == 0 ? 1 : _tx_status;
+			_tx_state = TxState::Idle;
+			k_spin_unlock(&_tx_lock, key);
+			return ret;
+		}
+		if (k_uptime_get() >= deadline) {
+			/* Keep the context reserved until the driver completes this frame. */
+			_tx_state = TxState::Aborted;
+			k_spin_unlock(&_tx_lock, key);
+			return -ETIMEDOUT;
+		}
+		k_spin_unlock(&_tx_lock, key);
+		k_yield();
+	}
+}
+
+/* static */ void arduino::ZephyrCAN::_tx_callback(const struct device *dev, int error,
+												   void *user_data) {
+	ARG_UNUSED(dev);
+	ZephyrCAN *self = static_cast<ZephyrCAN *>(user_data);
+	k_spinlock_key_t key = k_spin_lock(&self->_tx_lock);
+	if (self->_tx_state == TxState::Pending) {
+		self->_tx_status = error;
+		self->_tx_state = TxState::Completed;
+	} else if (self->_tx_state == TxState::Aborted) {
+		/* No waiter remains: allow the next write. */
+		self->_tx_state = TxState::Idle;
+	}
+	k_spin_unlock(&self->_tx_lock, key);
 }
 
 template <typename MsgType> bool arduino::ZephyrCAN::_read_impl(MsgType &msg) {

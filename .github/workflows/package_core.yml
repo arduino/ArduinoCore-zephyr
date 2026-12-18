@@ -951,6 +951,19 @@ jobs:
             ./extra/gen_package_index_json.sh ${artifact} ${ARTIFACT_FILE} ${PACKAGE_JSON}
           done
 
+      - name: Prepare tool fingerprints
+        # Core tag pushes are skipped: a tag may sit on an older commit.
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          PUSHED_AT: ${{ github.event.repository.pushed_at }}
+        run: |
+          set -o pipefail
+          extra/check_tool_tags.sh --fingerprints |
+            jq --argjson t "$PUSHED_AT" '{pushed_at: $t} + .' \
+            > "$RUNNER_TEMP/tool-fingerprints.json"
+          mv "$RUNNER_TEMP/tool-fingerprints.json" snippets/metadata/
+          cat snippets/metadata/tool-fingerprints.json
+
       - name: Archive package index snippets
         uses: actions/upload-artifact@v7
         with:
