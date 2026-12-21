@@ -358,10 +358,11 @@ static int loader(const struct shell *sh) {
 			}
 		}
 
-		if (gpio_pin_get_dt(&mpu_booted) == 0) {
+		// Do not wait for Linux after a flash: flash_sketch.cfg sets wait_for_app_magic.
+		if (gpio_pin_get_dt(&mpu_booted) == 0 && backup.wait_for_app_magic == 0) {
 			matrixBegin();
 			matrixSetGrayscaleBits(8);
-			while (gpio_pin_get_dt(&mpu_booted) == 0) {
+			while (gpio_pin_get_dt(&mpu_booted) == 0 && backup.wait_for_app_magic == 0) {
 				matrixPlay(_bootanimation, _bootanimation_len);
 			}
 			matrixPlay(_bootanimation_end, _bootanimation_end_len);
