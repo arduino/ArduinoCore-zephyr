@@ -7,7 +7,42 @@
 #include "SocketHelpers.h"
 
 #include <zephyr/logging/log.h>
+#include <zephyr/net/dns_resolve.h>
 LOG_MODULE_DECLARE(sketch, LOG_LEVEL_NONE);
+
+#if defined(CONFIG_DNS_RESOLVER)
+// The resolver holds one server: the Kconfig default at boot, then the one
+// from each DHCP lease (CONFIG_DNS_RECONFIGURE_CLEANUP lets it replace the
+// previous one).
+struct dns_entry {
+	uint32_t addr;
+	int if_index;
+	enum dns_server_source source;
+};
+
+static struct dns_entry current_dns_server() {
+	struct dns_resolve_context *ctx = dns_resolve_get_default();
+	struct dns_entry entry = {};
+
+	if (ctx == nullptr) {
+		return entry;
+	}
+
+	k_mutex_lock(&ctx->lock, K_FOREVER);
+	for (size_t i = 0; i < ARRAY_SIZE(ctx->servers); i++) {
+		if (ctx->servers[i].dns_server_addr.ss_family == NET_AF_INET && !ctx->servers[i].is_mdns &&
+			!ctx->servers[i].is_llmnr) {
+			entry.addr = net_sin(&ctx->servers[i].dns_server)->sin_addr.s_addr;
+			entry.if_index = ctx->servers[i].if_index;
+			entry.source = ctx->servers[i].source;
+			break;
+		}
+	}
+	k_mutex_unlock(&ctx->lock);
+
+	return entry;
+}
+#endif
 
 int NetworkInterface::dhcp() {
 	// If dhcp was never started on this interface, start it, otherwise restart it, so that we force
@@ -77,7 +112,11 @@ IPAddress NetworkInterface::gatewayIP() {
 }
 
 IPAddress NetworkInterface::dnsServerIP() {
+#if defined(CONFIG_DNS_RESOLVER)
+	return IPAddress(current_dns_server().addr);
+#else
 	return arduino::INADDR_NONE;
+#endif
 }
 
 void NetworkInterface::setMACAddress(const uint8_t *mac) {
