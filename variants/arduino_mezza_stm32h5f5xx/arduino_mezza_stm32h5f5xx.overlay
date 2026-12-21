@@ -7,6 +7,10 @@
 #include <zephyr/dt-bindings/pwm/stm32_pwm.h>
 
 
+&clk_lse {
+	driving-capability = <0>;
+};
+
 &fdcan1 {
 	zephyr,deferred-init;
 };
