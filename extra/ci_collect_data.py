@@ -27,7 +27,7 @@
 #     - variants/<variant>/known_example_issues.txt: Expected errors for that variant
 #     - prereqs/<id>.json: job completion markers with job status and log links, see ci_filter_matrix.sh
 #     - native_sim-sketches-<group>.json: native_sim test reports, one per test job, see
-#       loader/native_sim/tests/run_sketches.sh
+#       tests/native_sim/run_sketches.sh
 #
 # This script produces one output file:
 #

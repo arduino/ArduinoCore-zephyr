@@ -81,6 +81,8 @@ jobs:
           fetch-tags: true # needed for get_core_version.sh
 
       - name: Identify current version and board set
+        env:
+          CI_BUILDS_URL_OVERRIDE: ${{ vars[format('CI_BUILDS_URL_{0}', github.base_ref || github.ref_name)] || vars.CI_BUILDS_URL }}
         run: |
           # Set up basic environment for later steps
           extra/ci_get_build_info.sh $HEAD_REF

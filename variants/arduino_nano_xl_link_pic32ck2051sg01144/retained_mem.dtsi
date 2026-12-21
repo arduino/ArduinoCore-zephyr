@@ -6,7 +6,7 @@
 
 /*
  * Warm-reset retained RAM shared by MCUboot and the loader/sketch:
- *   0x00  double-tap cookie, double_tap_ret (loader/mcuboot_hooks/double_tap.c)
+ *   0x00  double-tap cookie, double_tap_ret (mcuboot/hooks/double_tap.c)
  *   0x10  boot mode (1200-bps touch, double tap -> MCUboot USB DFU)
  */
 &sram0 {
