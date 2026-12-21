@@ -11,6 +11,15 @@
 config PINCTRL
 	select PINCTRL_NON_STATIC
 
+# bootloaderVersion() in the sketch reads the binary descriptors of the
+# MCUboot image (loader/bootloader_version.c).
+configdefault BINDESC
+	default y if BOOTLOADER_MCUBOOT
+configdefault BINDESC_READ
+	default y if BOOTLOADER_MCUBOOT
+configdefault BINDESC_READ_FLASH
+	default y if BOOTLOADER_MCUBOOT
+
 # The network LED tracker only reads the byte counters, which come with
 # NET_STATISTICS itself: leave the protocol counters off by default.
 configdefault NET_STATISTICS_IPV4

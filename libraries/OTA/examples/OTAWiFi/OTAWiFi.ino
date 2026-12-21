@@ -25,6 +25,7 @@
  */
 
 #include <ArduinoHttpClient.h>
+#include <bootloader_info.h>
 #include <ota.h>
 #include <ZephyrClient.h>
 #include <WiFi.h>
@@ -54,6 +55,19 @@ const char path[] = "/Blink.ino.elf-zsk.bin";
 #endif
 
 ZephyrClient client;
+
+// Install updates only with an MCUboot newer than 2.5.1+2 (v2.5.1-arduino2):
+// one that reports no version (0) is older still, update it with the
+// bootloader updater. Boards without MCUboot have no such limit.
+bool bootloaderCanUpdate() {
+#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+  if (bootloaderVersion() <= BOOTLOADER_VERSION(2, 5, 1, 2)) {
+    Serial.println("OTA needs an MCUboot newer than 2.5.1+2: update the bootloader");
+    return false;
+  }
+#endif
+  return true;
+}
 
 // Download the update into the staging area with ArduinoHttpClient.
 // Returns the number of bytes downloaded, or -1 on error.
@@ -124,7 +138,7 @@ void setup() {
 void loop() {
   // Download on request only: an update started from every setup() would
   // install itself again on every boot.
-  if (Serial.read() != 'u') {
+  if (Serial.read() != 'u' || !bootloaderCanUpdate()) {
     return;
   }
 
