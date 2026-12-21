@@ -144,14 +144,17 @@ MCUboot swaps an update in as a test (swap-using-offset):
   `ota_write_end()` or `ota_*_ready()`; nothing changes.
 - An image whose hash or signature does not verify is erased by MCUboot and
   the running sketch keeps booting.
-- A valid image runs once as a test and must call `ota_confirm()` within
-  `CONFIG_LOADER_TRIAL_WINDOW_MS` (60 s). If it does not, or the board resets
-  before that (a crash, or the watchdog after a lockup), MCUboot swaps the
-  previous image back.
+- A valid image runs once as a test, on the boot right after the update, and
+  must call `ota_confirm()` within `CONFIG_LOADER_TRIAL_WINDOW_MS` (60 s). If
+  it does not, or the board resets before that (a crash, or the watchdog after
+  a lockup), MCUboot swaps the previous image back.
 - Until the running image is confirmed, `ota_write_begin()` fails with
   `-EBUSY`: slot1 holds the image to revert to.
-- A USB upload (double-tap reset, or `arduino-cli upload`) overwrites the
-  running image for good, without a swap.
+- A USB upload (double-tap reset, or `arduino-cli upload`) always overwrites
+  the running image for good, without a swap, also during the trial. The
+  1200-bps touch of `arduino-cli upload` confirms the image in its trial, so
+  the previous one is not swapped back first; a double tap without a download
+  still swaps it back.
 
 Use `<sketch>.ino.signed.elf-zsk.bin` (`<sketch>.ino.signed.bin-zsk.bin`
 with `link_mode=static`), not the `.signed.dfu.` copy: that one is padded for

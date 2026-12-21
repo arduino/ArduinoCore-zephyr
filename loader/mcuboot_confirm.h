@@ -18,9 +18,20 @@
  * A negative errno when the trailer cannot be read.
  */
 int mcuboot_test_image(void);
+
+/*
+ * Confirm the running image if it is a test image, so MCUboot does not swap
+ * it back. 0 on success or if there is nothing to confirm, a negative errno
+ * otherwise (the trailer cannot be read or written).
+ */
+int mcuboot_keep_test_image(void);
 #else
 static inline int mcuboot_test_image(void) {
 	/* Without swaps nothing is reverted. */
+	return 0;
+}
+
+static inline int mcuboot_keep_test_image(void) {
 	return 0;
 }
 #endif

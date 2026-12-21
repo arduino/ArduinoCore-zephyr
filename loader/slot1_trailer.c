@@ -10,6 +10,7 @@
 #include <zephyr/drivers/flash.h>
 
 #include "slot1_trailer.h"
+#include "mcuboot_confirm.h"
 
 off_t slot1_trailer_offset(const struct flash_area *fa) {
 #if defined(CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE) && (CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE > 0)
@@ -27,6 +28,11 @@ int slot1_erase_trailer(const struct flash_area *fa) {
 	struct flash_pages_info page;
 	off_t off = slot1_trailer_offset(fa);
 	int rc;
+
+	rc = mcuboot_keep_test_image();
+	if (rc) {
+		return rc;
+	}
 
 	rc = flash_get_page_info_by_offs(flash_area_get_device(fa), fa->fa_off + off, &page);
 	if (rc) {

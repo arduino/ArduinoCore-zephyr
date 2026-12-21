@@ -43,6 +43,17 @@ int mcuboot_test_image(void) {
 		   state.image_ok == BOOT_FLAG_UNSET;
 }
 
+int mcuboot_keep_test_image(void) {
+	int rc = mcuboot_test_image();
+
+	if (rc <= 0) {
+		return rc;
+	}
+
+	LOG_INF("Update into slot1: keeping the test image");
+	return boot_write_img_confirmed();
+}
+
 static int mcuboot_confirm_unrevertable(void) {
 	struct boot_swap_state state;
 

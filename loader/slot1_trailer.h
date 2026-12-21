@@ -21,6 +21,11 @@ off_t slot1_trailer_offset(const struct flash_area *fa);
  * boot_request_upgrade() writes a fresh one. flash_img only clears the page
  * where the trailer starts, while a swap trailer can span more (8 KB here),
  * and a swap leaves its state in slot1.
+ *
+ * Every update into slot1 starts here, and from then on slot1 no longer holds
+ * the image a running test image would be swapped back to: such an image is
+ * confirmed first, so a reboot during a USB upload never swaps a partial image
+ * in.
  */
 int slot1_erase_trailer(const struct flash_area *fa);
 
