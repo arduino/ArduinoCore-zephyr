@@ -202,6 +202,11 @@ FORCE_EXPORT_SYM(net_dhcpv4_add_option_callback);
 FORCE_EXPORT_SYM(net_dhcpv4_server_start);
 #endif
 
+#if defined(CONFIG_DNS_RESOLVER)
+FORCE_EXPORT_SYM(dns_resolve_get_default);
+FORCE_EXPORT_SYM(dns_resolve_reconfigure_with_interfaces);
+#endif
+
 #if defined(CONFIG_NET_MGMT_EVENT)
 FORCE_EXPORT_SYM(net_mgmt_add_event_callback);
 FORCE_EXPORT_SYM(net_mgmt_event_wait_on_iface);
