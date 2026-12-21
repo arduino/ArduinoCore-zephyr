@@ -333,17 +333,6 @@ if [ $SQUASHED -eq 1 ]; then
 		exit 1
 	fi
 
-	# the squash step of the sketch build needs the MCUboot header reserved by
-	# the loader image, and the maximum size of the signed image: the slot
-	# without the MCUboot update footer, if the loader has it in its configuration
-	SQUASH_HEADER_SIZE=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_ROM_START_OFFSET')
-	if [ -z "${SQUASH_HEADER_SIZE}" ] || [ $(( SQUASH_HEADER_SIZE )) -lt 48 ]; then
-		log_msg error "The loader of '${variant}' does not reserve a MCUboot header (CONFIG_ROM_START_OFFSET)" >&2
-		exit 1
-	fi
-	squash_footer_size=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE')
-	SQUASH_MAX_SIZE=$(( squash_slot_size - ${squash_footer_size:-0} ))
-
 	# in swap-using-offset mode MCUboot expects the update one sector into the
 	# secondary slot, while its USB DFU writes from the start of the slot: the
 	# sketch build also writes a .signed.dfu copy of the image, after one erased
@@ -352,6 +341,18 @@ if [ $SQUASHED -eq 1 ]; then
 	if grep -qs '^CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET=y' firmwares/${variant}/loader.config; then
 		SQUASH_DFU_OFFSET=$(( SQUASH_ERASE_SIZE ))
 	fi
+
+	# the squash step of the sketch build needs the MCUboot header reserved by
+	# the loader image, and the maximum size of the signed image: the slot
+	# without the MCUboot update footer, if the loader has it in its
+	# configuration, and without the sector the update starts after in slot1
+	SQUASH_HEADER_SIZE=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_ROM_START_OFFSET')
+	if [ -z "${SQUASH_HEADER_SIZE}" ] || [ $(( SQUASH_HEADER_SIZE )) -lt 48 ]; then
+		log_msg error "The loader of '${variant}' does not reserve a MCUboot header (CONFIG_ROM_START_OFFSET)" >&2
+		exit 1
+	fi
+	squash_footer_size=$(get_value_from_text_file firmwares/${variant}/loader.config 'CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE')
+	SQUASH_MAX_SIZE=$(( squash_slot_size - ${squash_footer_size:-0} - SQUASH_DFU_OFFSET ))
 
 	# the sketch is placed right after the loader, and the signed image (loader,
 	# sketch and the TLVs appended by the signature, up to 512 bytes) must fit in
