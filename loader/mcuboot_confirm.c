@@ -20,13 +20,39 @@
 	 defined(CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_USING_MOVE) ||                                    \
 	 defined(CONFIG_MCUBOOT_BOOTLOADER_MODE_SWAP_SCRATCH))
 
+#include <errno.h>
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
 #include <zephyr/storage/flash_map.h>
 #include <bootutil/bootutil_public.h>
 
+#include "mcuboot_confirm.h"
+
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(mcuboot_confirm);
+
+int mcuboot_test_image(void) {
+	struct boot_swap_state state;
+
+	if (boot_read_swap_state_by_id(PARTITION_ID(slot0_partition), &state) != 0) {
+		return -EIO;
+	}
+
+	/* The only state MCUboot's swap tables revert. */
+	return state.magic == BOOT_MAGIC_GOOD && state.copy_done == BOOT_FLAG_SET &&
+		   state.image_ok == BOOT_FLAG_UNSET;
+}
+
+int mcuboot_keep_test_image(void) {
+	int rc = mcuboot_test_image();
+
+	if (rc <= 0) {
+		return rc;
+	}
+
+	LOG_INF("Update into slot1: keeping the test image");
+	return boot_write_img_confirmed();
+}
 
 static int mcuboot_confirm_unrevertable(void) {
 	struct boot_swap_state state;

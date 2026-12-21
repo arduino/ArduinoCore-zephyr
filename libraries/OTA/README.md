@@ -10,6 +10,10 @@ board running the Zephyr core.  Two kinds of update:
   next boot the Arduino bootloader (the one shipped with the board, also used
   by the mbed core) writes it to internal flash.  Use it when the core
   version changed, since a sketch must run on the loader it was built for.
+- **MCUboot boards** — the sketch is part of the loader
+  image, so sketch and full updates are the same: the examples stream the
+  signed image into MCUboot's secondary slot and MCUboot installs it on the
+  next boot.
 
 This is a pull model: the sketch downloads the update when it decides to.
 Nothing appears in the IDE port list, and the board only updates when your
@@ -22,7 +26,8 @@ sketch runs the OTA code.
   library: install it from the Library Manager.
 - The loader must be built with `CONFIG_OTA=y` (the default on the boards
   above).
-- Run `FlashFormat` (in `libraries/Storage/examples/`) once before using OTA.
+- Except on MCUboot boards: run `FlashFormat` (in `libraries/Storage/examples/`)
+  once before using OTA.
   It creates the MBR partition table and formats the FAT filesystems on QSPI
   that both the Zephyr loader and the bootloader depend on.
 
@@ -39,14 +44,15 @@ sketch runs the OTA code.
      computer's firewall must allow incoming connections on port 8000;
    - `path`: the update file name, if it is not Blink;
    - the WiFi credentials in `arduino_secrets.h` (OTAWiFi only).
-4. Upload the OTA example over USB and open the Serial Monitor.  It
+4. Upload the OTA example over USB, open the Serial Monitor and send `u`.  It
    downloads the update, reboots, and the board then runs Blink.
 
 The downloaded sketch replaces the running one.  **A sketch without OTA code
 cannot be updated over the air again**, so put the download code of the
 example in your own sketch, behind a trigger of your choice (a button, a
-Serial command, an MQTT message, ...).  Don't download the sketch that is
-already running from `setup()`: it would update itself again on every boot.
+Serial command as in the examples, an MQTT message, ...).  Don't download the
+sketch that is already running from `setup()`: it would update itself again on
+every boot.
 
 ## Update files
 
@@ -56,6 +62,7 @@ Every build writes these files to the build folder, named after the sketch:
 |---|---|
 | `<sketch>.ino.elf-zsk.bin` | sketch-only update (`OTA_SKETCH`) |
 | `<sketch>.ino.elf-zsk.bin-bundle.bin` | loader + sketch update (`OTA_LOADER`) |
+| `<sketch>.ino.signed.elf-zsk.bin` | MCUboot boards, either type: loader + sketch, signed (`<sketch>.ino.signed.bin-zsk.bin` with `link_mode=static`) |
 | `*.ota`, `*.lzss.ota` | Arduino Cloud OTA format, **not** used by these examples |
 
 Serve the build folder directly and request `/<sketch>.ino.elf-zsk.bin` (or
@@ -128,6 +135,37 @@ After a reset in the middle of a download, start again from
   `unsigned long t = millis(); while (!Serial && millis() - t < 5000) {}`.
 - The download is plain HTTP, with no authentication and no signature.
   Use it only on a network you trust.
+
+## Failed updates on MCUboot boards
+
+MCUboot swaps an update in as a test (swap-using-offset):
+
+- A truncated download or a file that is not an MCUboot image is refused by
+  `ota_write_end()` or `ota_*_ready()`; nothing changes.
+- An image whose hash or signature does not verify is erased by MCUboot and
+  the running sketch keeps booting.
+- A valid image runs once as a test, on the boot right after the update, and
+  must call `ota_confirm()` within `CONFIG_LOADER_TRIAL_WINDOW_MS` (60 s). If
+  it does not, or the board resets before that (a crash, or the watchdog after
+  a lockup), MCUboot swaps the previous image back.
+- Until the running image is confirmed, `ota_write_begin()` fails with
+  `-EBUSY`: slot1 holds the image to revert to.
+- A USB upload (double-tap reset, or `arduino-cli upload`) always overwrites
+  the running image for good, without a swap, also during the trial. The
+  1200-bps touch of `arduino-cli upload` confirms the image in its trial, so
+  the previous one is not swapped back first; a double tap without a download
+  still swaps it back.
+
+Use `<sketch>.ino.signed.elf-zsk.bin` (`<sketch>.ino.signed.bin-zsk.bin`
+with `link_mode=static`), not the `.signed.dfu.` copy: that one is padded for
+USB uploads.
+
+**The update must call `ota_confirm()`.**  A sketch without it, such as
+Blink, is swapped back after the trial window.  On MCUboot boards, export an
+update that contains the OTA code and calls `ota_confirm()`, as the examples
+do.  Don't make the confirmation wait for the Serial Monitor: the examples
+wait for it 5 s at most, as the image must confirm within the window even with
+nobody watching.
 
 ## Examples
 

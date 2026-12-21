@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#if defined(CONFIG_USE_DFU_FLASH_UPDATES)
+#if defined(CONFIG_OTA_BACKEND_MCUBOOT) || defined(CONFIG_USE_DFU_FLASH_UPDATES)
 
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/drivers/flash.h>
 
 #include "slot1_trailer.h"
+#include "mcuboot_confirm.h"
 
 off_t slot1_trailer_offset(const struct flash_area *fa) {
 #if defined(CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE) && (CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE > 0)
@@ -19,10 +20,19 @@ off_t slot1_trailer_offset(const struct flash_area *fa) {
 #endif
 }
 
+size_t slot1_max_image_size(const struct flash_area *fa, size_t img_start) {
+	return (size_t)slot1_trailer_offset(fa) - img_start;
+}
+
 int slot1_erase_trailer(const struct flash_area *fa) {
 	struct flash_pages_info page;
 	off_t off = slot1_trailer_offset(fa);
 	int rc;
+
+	rc = mcuboot_keep_test_image();
+	if (rc) {
+		return rc;
+	}
 
 	rc = flash_get_page_info_by_offs(flash_area_get_device(fa), fa->fa_off + off, &page);
 	if (rc) {
