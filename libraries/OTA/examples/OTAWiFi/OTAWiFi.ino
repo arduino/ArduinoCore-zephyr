@@ -1,14 +1,20 @@
 /*
  * OTA update over WiFi.
  *
- * Downloads an update from an HTTP server and reboots to install it.  The
- * downloaded sketch replaces this one, so it must contain OTA code too if
- * you want to keep updating it over the air.
+ * Send 'u' over Serial to download an update from an HTTP server and reboot
+ * to install it.  The downloaded sketch replaces this one, so it must contain
+ * OTA code too if you want to keep updating it over the air.
  *
  * Build the update (e.g. Blink) with Sketch > Export Compiled Binary
  * (arduino-cli: compile -e) and serve its build folder:
  *
  *   python3 -m http.server 8000 --directory <sketch folder>/build/<fqbn>
+ *
+ * On boards booted by MCUboot, sketch and full updates are the
+ * same: serve "<sketch>.ino.signed.elf-zsk.bin" (".ino.signed.bin-zsk.bin"
+ * with link_mode=static) for either.  The update must call ota_confirm(), or
+ * MCUboot swaps this sketch back and it downloads the update again: see the
+ * README.
  *
  * Needs the ArduinoHttpClient library.  See libraries/OTA/README.md for
  * details.
@@ -19,6 +25,7 @@
  */
 
 #include <ArduinoHttpClient.h>
+#include <bootloader_info.h>
 #include <ota.h>
 #include <ZephyrClient.h>
 #include <WiFi.h>
@@ -48,6 +55,19 @@ const char path[] = "/Blink.ino.elf-zsk.bin";
 #endif
 
 ZephyrClient client;
+
+// Install updates only with an MCUboot newer than 2.5.1+2 (v2.5.1-arduino2):
+// one that reports no version (0) is older still, update it with the
+// bootloader updater. Boards without MCUboot have no such limit.
+bool bootloaderCanUpdate() {
+#if defined(CONFIG_BOOTLOADER_MCUBOOT)
+  if (bootloaderVersion() <= BOOTLOADER_VERSION(2, 5, 1, 2)) {
+    Serial.println("OTA needs an MCUboot newer than 2.5.1+2: update the bootloader");
+    return false;
+  }
+#endif
+  return true;
+}
 
 // Download the update into the staging area with ArduinoHttpClient.
 // Returns the number of bytes downloaded, or -1 on error.
@@ -95,12 +115,31 @@ long download() {
 
 void setup() {
   Serial.begin(115200);
-  while (!Serial) {
+  // Don't wait forever: an update must confirm itself even with nobody watching
+  while (!Serial && millis() < 5000) {
   }
 
   while (WiFi.begin(SECRET_SSID, SECRET_PASS) != WL_CONNECTED) {
     Serial.println("WiFi connection failed, retrying...");
     delay(5000);
+  }
+
+  // Online again: keep this sketch if MCUboot installed it as a test.
+  int err = ota_confirm();
+  if (err < 0) {
+    Serial.print("ota_confirm() failed: ");
+    Serial.println(err);
+  }
+
+  Serial.print("Send 'u' to download ");
+  Serial.println(path);
+}
+
+void loop() {
+  // Download on request only: an update started from every setup() would
+  // install itself again on every boot.
+  if (Serial.read() != 'u' || !bootloaderCanUpdate()) {
+    return;
   }
 
   Serial.print("Downloading ");
@@ -120,7 +159,4 @@ void setup() {
     ota_start();
   }
   Serial.println("Failed to mark the update as ready");
-}
-
-void loop() {
 }

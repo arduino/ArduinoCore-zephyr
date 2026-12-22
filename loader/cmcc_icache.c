@@ -6,7 +6,7 @@
 
 /*
  * PIC32CK: turn on the Cortex-M cache controller (CMCC) for instructions
- * only. Built into the loader and, through loader/mcuboot_hooks, into
+ * only. Built into the loader and, through mcuboot/hooks, into
  * MCUboot: code runs from flash with wait states otherwise. Data is not
  * cached, so flash writes (DFU, OTA, MCUboot copies) cannot leave stale data
  * behind, and no image rewrites code it is running.

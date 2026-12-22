@@ -26,6 +26,7 @@
 #include "sysflash/sysflash.h"
 #include "bootutil/mcuboot_status.h"
 #include "usbd_dfu.h"
+#include "../../cores/arduino/zephyr_sketch_header.h"
 
 BOOT_LOG_MODULE_DECLARE(mcuboot);
 
@@ -125,6 +126,27 @@ static bool primary_in_trial(void) {
 		   state.image_ok != BOOT_FLAG_SET;
 }
 
+/*
+ * The loader's DFU was requested (1200-bps touch or DFU DETACH, from the loader
+ * or the sketch) while an OTA update is in its trial: keep that image instead
+ * of swapping the previous one back first, so the upload runs as it does
+ * outside the trial. The trial window then only ever applies to the boot right
+ * after an OTA swap. MCUboot's own DFU (double tap) needs nothing: it runs
+ * before boot_go(), and the revert follows only if nothing was downloaded.
+ * The request is left in place for the loader.
+ */
+static void keep_trial_image_for_loader_dfu(void) {
+	/* Never with a swap pending or interrupted: that one must run. */
+	if (bootmode_check(LOADER_DFU_BOOT_MODE) != 1 || !primary_in_trial() ||
+		boot_check_for_updates()) {
+		return;
+	}
+	BOOT_LOG_INF("Loader DFU requested, keeping the image in its trial");
+	if (boot_set_confirmed() != 0) {
+		BOOT_LOG_ERR("Unable to confirm the image");
+	}
+}
+
 /* Right before boot_go(): a new test image swapped in is in its trial too. */
 static void check_revert_due(void) {
 	revert_due = primary_in_trial() && boot_swap_type() != BOOT_SWAP_TYPE_TEST;
@@ -154,6 +176,7 @@ fih_ret boot_go_hook(struct boot_rsp *rsp) {
 	}
 
 	/* boot_go() installs the download, if any. */
+	keep_trial_image_for_loader_dfu();
 	check_revert_due();
 	FIH_RET(FIH_BOOT_HOOK_REGULAR);
 }

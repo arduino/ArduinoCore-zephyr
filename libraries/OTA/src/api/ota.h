@@ -23,7 +23,9 @@ enum ota_type {
  * staging file of the same type, and an unfinished update of either type.
  * Follow with ota_write() for the whole payload and ota_write_end(), then
  * ota_sketch_ready() or ota_loader_ready() matching `type`.
- * Returns 0 or a negative errno.
+ * Returns 0 or a negative errno: on MCUboot boards also -EBUSY while the
+ * running image is a test image not confirmed yet (see ota_confirm()), as the
+ * secondary slot holds the image to revert to.
  */
 int ota_write_begin(enum ota_type type, size_t size);
 
@@ -68,6 +70,14 @@ int ota_loader_ready(void);
  * ready with `ota_loader_ready` in order for it to be applied.
  */
 int ota_loader_start(void);
+
+/*
+ * Keep the running image. On boards whose MCUboot swaps updates in as a test,
+ * an image that does not call this within CONFIG_LOADER_TRIAL_WINDOW_MS is
+ * swapped back. Call it once the sketch works, e.g. after reaching its server
+ * again. Does nothing where updates are not tested.
+ */
+int ota_confirm(void);
 
 #ifdef __cplusplus
 }
