@@ -12,6 +12,9 @@ config ARDUINO_API
 	imply NEWLIB_LIBC_FLOAT_PRINTF
 	imply CBPRINTF_FP_SUPPORT
 	imply PINCTRL_KEEP_SLEEP_STATE
+	# One DNS server: a DHCP lease replaces it instead of being dropped for
+	# lack of a free slot (only where DNS_RESOLVER is enabled)
+	imply DNS_RECONFIGURE_CLEANUP
 	select UART_INTERRUPT_DRIVEN
 	default n
 
