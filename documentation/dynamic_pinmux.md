@@ -2,18 +2,23 @@
 
 ## What Is Pinmux / Dynamic Pin Control?
 
-On MCUs, each physical pad can usually serve multiple alternate functions (GPIO, UART, SPI, PWM, ADC, etc.).
-Pinmux (pin multiplexing) is the mechanism that selects which peripheral currently owns that pad.
+On MCUs, each physical pad can usually serve multiple alternate functions (GPIO, UART, SPI, PWM,
+ADC, etc.). Pinmux (pin multiplexing) is the mechanism that selects which peripheral currently owns
+that pad.
 
-Dynamic pin control means we can switch pad ownership at runtime, so the same physical pin can be reused by different peripherals at different times.
+Dynamic pin control means we can switch pad ownership at runtime, so the same physical pin can be
+reused by different peripherals at different times.
 
 Why this matters in Arduino-like APIs:
 
-- Users expect to call, for example, `analogRead(A0)` and later `digitalWrite(A0, HIGH)` on the same pin.
-- Users expect to call `analogWrite(Dx, value)` on one PWM pin without disturbing other PWM-capable pins on the same timer block.
+- Users expect to call, for example, `analogRead(A0)` and later `digitalWrite(A0, HIGH)` on the same
+  pin.
+- Users expect to call `analogWrite(Dx, value)` on one PWM pin without disturbing other PWM-capable
+  pins on the same timer block.
 - The core must safely remap pins without requiring users to manually manage pinctrl states.
 
-This is especially important for channel-based peripherals such as ADC and PWM, where one hardware block owns multiple channels/pads but user APIs usually target one pin at a time.
+This is especially important for channel-based peripherals such as ADC and PWM, where one hardware
+block owns multiple channels/pads but user APIs usually target one pin at a time.
 
 The solution is:
 
@@ -39,10 +44,11 @@ Typical mapping:
 
 ## Runtime Infrastructure in `zephyrPinctrl.cpp`
 
-The core builds a runtime map between devices and pinctrl configs. 
+The core builds a runtime map between devices and pinctrl configs.
 
 The selection rule for nodes included in the map is that the node has `zephyr,deferred-init`.
-Because the Zephyr logging UART is intentionally not marked with `zephyr,deferred-init` for easier debugging, it is added to the pinctrl map via a dedicated mapping entry.
+Because the Zephyr logging UART is intentionally not marked with `zephyr,deferred-init` for easier
+debugging, it is added to the pinctrl map via a dedicated mapping entry.
 
 The map is then used by APIs:
 
@@ -52,8 +58,8 @@ The map is then used by APIs:
 If a device has no known pinctrl config in the map:
 
 - `init_dev_apply_channel_pinctrl(...)` returns `-ENOTSUP`,
-- `init_dev_apply_pinctrl(...)` still initializes the device/dependencies but skips pinctrl apply for entries
-    not present in the map.
+- `init_dev_apply_pinctrl(...)` still initializes the device/dependencies but skips pinctrl apply
+  for entries not present in the map.
 
 ## Dynamic Pinmux APIs and Runtime Flow
 
@@ -64,7 +70,8 @@ Purpose: initialize the target device and its dependencies, then apply the whole
 
 Used for full peripheral remux, to restore the default state.
 
-SPI (`SPI.begin`), I2C (`Wire.begin`) and UART (`ZephyrSerial::begin`) call `init_dev_apply_pinctrl(dev)`, without taking care of device readiness/init.
+SPI (`SPI.begin`), I2C (`Wire.begin`) and UART (`ZephyrSerial::begin`) call
+`init_dev_apply_pinctrl(dev)`, without taking care of device readiness/init.
 
 Behavior details:
 
@@ -77,7 +84,8 @@ Behavior details:
 
 Purpose: apply only one pin from the device `arduino` state.
 
-Used for channel-based peripherals (ADC/PWM/DAC) in the `analogRead` and `analogWrite` functions, allowing a single channel to be remuxed without touching sibling channels.
+Used for channel-based peripherals (ADC/PWM/DAC) in the `analogRead` and `analogWrite` functions,
+allowing a single channel to be remuxed without touching sibling channels.
 
 Behavior details:
 
@@ -88,14 +96,18 @@ Behavior details:
 Implementation pattern:
 
 - resolve analog/pwm index from pin,
-- compute a per-device ordinal index with `state_pin_index_from_spec_index(arduino_adc/arduino_pwm, idx)`,
+- compute a per-device ordinal index with
+  `state_pin_index_from_spec_index(arduino_adc/arduino_pwm, idx)`,
 - call `init_dev_apply_channel_pinctrl(dev, per_dev_idx)`,
 
 How `state_pin_index_from_spec_index` works:
 
-- `spec_idx` is the global position in the `zephyr,user` array (`io-channels` for ADC or `pwms` for PWM). For example, A1/D1 maps to `spec_idx = 1` (second entry);
-- `state_pin_index_from_spec_index(...)` scans previous entries `[0..spec_idx-1]` and counts only those that reference the same device (i.e. the same PWM/ADC controller instance, such as `pwm4`);
-- the resulting count is the per-device ordinal (0, 1, 2, ...) used as `state_pin_idx` in the device `arduino` pinctrl state.
+- `spec_idx` is the global position in the `zephyr,user` array (`io-channels` for ADC or `pwms` for
+  PWM). For example, A1/D1 maps to `spec_idx = 1` (second entry);
+- `state_pin_index_from_spec_index(...)` scans previous entries `[0..spec_idx-1]` and counts only
+  those that reference the same device (i.e. the same PWM/ADC controller instance, such as `pwm4`);
+- the resulting count is the per-device ordinal (0, 1, 2, ...) used as `state_pin_idx` in the device
+  `arduino` pinctrl state.
 
 Example (GIGA PWM list in `zephyr,user`):
 
@@ -188,21 +200,27 @@ For each ADC/PWM device, ordering must match between:
 - `zephyr,user` spec arrays (`io-channels` or `pwms`), and
 - that device `arduino` pin list (`pinctrl-2`).
 
-`state_pin_index_from_spec_index()` assumes this ordinal alignment to map a logical channel entry to the correct pin in the `arduino` state.
+`state_pin_index_from_spec_index()` assumes this ordinal alignment to map a logical channel entry to
+the correct pin in the `arduino` state.
 
 ## Known limitation - Nordic nRF
 
-On Nordic nRF targets, switching a pin from PWM back to another peripheral may leave PWM still affecting that pin unless PWM is explicitly stopped first.
+On Nordic nRF targets, switching a pin from PWM back to another peripheral may leave PWM still
+affecting that pin unless PWM is explicitly stopped first.
 
-The reason is architectural: in the nRF pinctrl/driver model, pin routing is programmed per peripheral by writing that peripheral’s `PSEL` registers. Reconfiguring the new peripheral (i.e. SPI) updates SPI’s `PSEL`, but it does not automatically clear PWM’s `PSEL` ownership for the same physical pin.
-In our current core flow, we do not keep global runtime ownership tracking across peripherals for each pin, so we cannot reliably force-release the previous owner in all cases.
+The reason is architectural: in the nRF pinctrl/driver model, pin routing is programmed per
+peripheral by writing that peripheral’s `PSEL` registers. Reconfiguring the new peripheral (i.e.
+SPI) updates SPI’s `PSEL`, but it does not automatically clear PWM’s `PSEL` ownership for the same
+physical pin. In our current core flow, we do not keep global runtime ownership tracking across
+peripherals for each pin, so we cannot reliably force-release the previous owner in all cases.
 
-This limitation is relevant only when the same pin was previously configured/driven by PWM and is now being reassigned to another peripheral.  
+This limitation is relevant only when the same pin was previously configured/driven by PWM and is
+now being reassigned to another peripheral.  
 
-Workaround:
-Before re-enabling a different peripheral function on a PWM shared pin, explicitly stop PWM on that pin first:
+Workaround: Before re-enabling a different peripheral function on a PWM shared pin, explicitly stop
+PWM on that pin first:
 
-```
+```cpp
 // Example sequence: PWM -> SPI on the same pin
 analogWrite(Dx, value);
 ...

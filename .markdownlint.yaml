@@ -1,0 +1,23 @@
+# markdownlint rules for the Markdown files of the core
+# (https://github.com/DavidAnson/markdownlint): markdownlint README.md documentation/*.md
+default: true
+
+# prose wrapped at 100 columns; tables, code blocks and headings may be longer
+MD013:
+  line_length: 100
+  tables: false
+  code_blocks: false
+  headings: false
+
+# tabs are fine in code blocks (devicetree, C)
+MD010:
+  code_blocks: false
+
+# GitHub alerts ([!NOTE], [!TIP]) next to each other are separate blockquotes
+MD028: false
+
+# the README starts with the status badges, before its title
+MD041: false
+
+# compact |---| table delimiters
+MD060: false
