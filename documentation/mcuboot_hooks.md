@@ -94,7 +94,8 @@ sequenceDiagram
 - Window opened only on a button reset. PIC32CK: `RSTC_RCAUSE.EXT` (no hwinfo RSTC node). Others:
   hwinfo `RESET_PIN` without software/watchdog/POR/brownout/low-power bits, then
   `hwinfo_clear_reset_cause()` (STM32 sets PIN on every reset and accumulates flags).
-- Software and watchdog resets (uploads, OTA, trial-window revert) never wait 500 ms.
+- Software and watchdog resets (uploads, OTA, trial-window revert) never wait 500 ms, and never
+  count as the second tap.
 
 ## Enabling on a new board
 

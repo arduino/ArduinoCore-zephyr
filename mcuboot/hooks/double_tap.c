@@ -88,11 +88,13 @@ static bool reset_by_button(void) {
 
 /* Before main(), which is where MCUboot reads (and clears) the boot mode. */
 static int double_tap_check(void) {
-	if (tapped) {
+	bool button = reset_by_button();
+
+	if (tapped && button) {
 		(void)bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
 	} else {
 		/* Hold the window open so a second tap finds the cookie armed. */
-		if (reset_by_button()) {
+		if (button) {
 			k_msleep(DOUBLE_TAP_WINDOW_MS);
 		}
 		(void)retained_mem_write(retained_ram, DOUBLE_TAP_OFFSET, double_tap_clear,
