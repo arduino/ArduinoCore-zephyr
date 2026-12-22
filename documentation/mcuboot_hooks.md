@@ -28,13 +28,13 @@ flowchart LR
 |---|---|---|---|
 | `boot_hooks.c` | `CONFIG_BOOT_IMAGE_ACCESS_HOOKS` (MCUboot) | `boot_image_check_hook()` + required no-op stubs | permanent request → overwrite, test → swap |
 | `dfu_boot_mode.c` | `CONFIG_ARDUINO_MCUBOOT_DFU_BOOT_MODE` | `boot_go_hook()`, `mcuboot_status_change()` | USB DFU on boot mode request, DFU on no image, failed-revert confirm, fade LED |
-| `double_tap.c` | `CONFIG_ARDUINO_MCUBOOT_DOUBLE_TAP` | `SYS_INIT` (PRE_KERNEL_1 + APPLICATION) | second RESET press within 500 ms → DFU |
+| `double_tap.c` | `CONFIG_ARDUINO_MCUBOOT_DOUBLE_TAP` | `SYS_INIT` (PRE_KERNEL_1 + APPLICATION) | second RESET press within 500 ms → USB DFU or serial recovery |
 | `dfu_msosv2.c` | `CONFIG_USB_DFU_WINUSB_MSOS2` | `SYS_INIT` (APPLICATION) | Microsoft OS 2.0 descriptors: WinUSB driverless on Windows |
 
 | Kconfig (MCUboot image) | Depends on / selects | Notes |
 |---|---|---|
 | `ARDUINO_MCUBOOT_DFU_BOOT_MODE` | `BOOT_USB_DFU`, `RETENTION_BOOT_MODE`; selects `BOOT_GO_HOOKS`, `MCUBOOT_ACTION_HOOKS`, `BOOT_USB_DFU_PERMANENT_DOWNLOAD`, `REBOOT` | downloads are always permanent |
-| `ARDUINO_MCUBOOT_DOUBLE_TAP` | DFU boot mode + DT node `double_tap_ret` | |
+| `ARDUINO_MCUBOOT_DOUBLE_TAP` | DFU boot mode or `BOOT_SERIAL_BOOT_MODE` + DT node `double_tap_ret` | |
 | `ARDUINO_MCUBOOT_DOUBLE_TAP_INIT_PRIORITY` | default 1 | must be `> CONFIG_RETAINED_MEM_INIT_PRIORITY` (build assert) |
 | `ARDUINO_MCUBOOT_DFU_FADE_LED` | DT alias `mcuboot-fade-led0`; selects `PWM` | |
 
@@ -94,7 +94,8 @@ sequenceDiagram
 - Window opened only on a button reset. PIC32CK: `RSTC_RCAUSE.EXT` (no hwinfo RSTC node). Others:
   hwinfo `RESET_PIN` without software/watchdog/POR/brownout/low-power bits, then
   `hwinfo_clear_reset_cause()` (STM32 sets PIN on every reset and accumulates flags).
-- Software and watchdog resets (uploads, OTA, trial-window revert) never wait 500 ms.
+- Software and watchdog resets (uploads, OTA, trial-window revert) never wait 500 ms, and never
+  count as the second tap.
 
 ## Enabling on a new board
 

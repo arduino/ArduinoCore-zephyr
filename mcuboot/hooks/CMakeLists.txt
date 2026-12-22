@@ -4,6 +4,7 @@
 # Built into MCUboot only (loader/sysbuild.cmake), for the hooks the
 # board's MCUboot configuration (mcuboot/boards/) turns on.
 if(CONFIG_BOOT_IMAGE_ACCESS_HOOKS OR CONFIG_ARDUINO_MCUBOOT_DFU_BOOT_MODE OR
+   CONFIG_ARDUINO_MCUBOOT_DOUBLE_TAP OR
    CONFIG_USB_DFU_WINUSB_MSOS2 OR CONFIG_SOC_FAMILY_MICROCHIP_PIC32CK_SG_GC OR
    CONFIG_BINDESC_DEFINE)
   zephyr_library()
