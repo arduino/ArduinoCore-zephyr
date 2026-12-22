@@ -96,6 +96,7 @@ void attachInterrupt(pin_size_t pinNumber, voidFuncPtr callback, PinStatus pinSt
 
 	struct gpio_port_callback *pcb;
 	gpio_flags_t intmode = 0;
+	int ret;
 
 	if (!callback) {
 		return;
@@ -122,8 +123,17 @@ void attachInterrupt(pin_size_t pinNumber, voidFuncPtr callback, PinStatus pinSt
 	setInterruptHandler(pinNumber, callback);
 	enableInterrupt(pinNumber);
 
-	gpio_pin_interrupt_configure(arduino_pins[pinNumber].port, arduino_pins[pinNumber].pin,
-								 intmode);
+	ret = gpio_pin_interrupt_configure(arduino_pins[pinNumber].port, arduino_pins[pinNumber].pin,
+									   intmode);
+	if (ret == -ENOTSUP && (pinStatus == LOW || pinStatus == HIGH)) {
+		/*
+		 * The GPIO controller has no level interrupts (e.g. STM32 EXTI):
+		 * trigger on the edge into the level instead of not at all.
+		 */
+		gpio_pin_interrupt_configure(arduino_pins[pinNumber].port, arduino_pins[pinNumber].pin,
+									 pinStatus == LOW ? GPIO_INT_EDGE_FALLING :
+														GPIO_INT_EDGE_RISING);
+	}
 	gpio_init_callback(&pcb->callback, handleGpioCallback, pcb->pins);
 	gpio_add_callback(arduino_pins[pinNumber].port, &pcb->callback);
 }
