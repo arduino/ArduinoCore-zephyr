@@ -54,6 +54,21 @@ jobs:
           clang-format-version: '19'
           check-files-from: all_changed_files.txt
 
+  verify-markdown:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+          persist-credentials: false
+      - name: Run markdownlint (rules in .markdownlint.yaml)
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: |
+            README.md
+            documentation/**/*.md
+
   verify-go-format:
     runs-on: ubuntu-latest
     steps:
