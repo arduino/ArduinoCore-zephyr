@@ -19,3 +19,9 @@
 #define LEDB        D25 /* PK_7 */
 
 #define SE05X_ENABLE_GPIO (26u)
+
+// Portenta Vision Shield LoRa (Murata CMWX1ZZABZ modem, used by MKRWAN)
+#define SerialLoRa    Serial3 /* uart8: PJ_8 TX, PJ_9 RX */
+#define LORA_BOOT0    D3      /* PG_7 */
+#define LORA_RESET    D4      /* PC_7 */
+#define LORA_IRQ_DUMB D2      /* PJ_11 */
