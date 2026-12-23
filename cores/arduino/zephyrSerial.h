@@ -7,10 +7,14 @@
 
 #pragma once
 
+#include <functional>
 #include <zephyr/sys/ring_buffer.h>
 #include <zephyr/kernel.h>
 #include <api/HardwareSerial.h>
 #include <zephyrPinctrl.h>
+
+/* ZephyrSerial provides onReceiveISR(). */
+#define ZEPHYR_SERIAL_HAS_ON_RECEIVE_ISR 1
 
 namespace arduino {
 
@@ -101,6 +105,23 @@ public:
 		return true;
 	}
 
+	/* Receive notification, called from the UART interrupt each time some
+	 * bytes have been stored in the rx buffer, with a copy of those bytes
+	 * (they can still be read with read() as usual).
+	 *
+	 * The callback runs in ISR context, with the rx buffer lock held: it must
+	 * be short, must use only ISR-safe kernel calls (e.g. k_sem_give(),
+	 * k_event_post(), k_poll_signal_raise()) to wake the thread that reads the
+	 * data, and must not call the methods of this object.
+	 */
+	typedef std::function<void(const uint8_t *data, size_t len)> RxISRCallback;
+
+	/* Sets the receive notification (an empty function to remove it). It is
+	 * kept across begin() calls. Don't call it from an ISR: replacing the
+	 * callback may free the memory of the previous one.
+	 */
+	void onReceiveISR(RxISRCallback callback);
+
 	friend class SerialUSB_;
 
 protected:
@@ -118,6 +139,9 @@ protected:
 	 * Protected by rx.lock.
 	 */
 	bool rxThrottled = false;
+
+	/* Receive notification, protected by rx.lock. */
+	RxISRCallback rxISRCallback;
 
 	volatile bool txDone = true;
 };
