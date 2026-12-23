@@ -18,6 +18,7 @@ LOG_MODULE_REGISTER(sketch);
 
 #include <stdlib.h>
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/hwinfo.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/drivers/uart/cdc_acm.h>
 #include <zephyr/drivers/uart.h>
@@ -325,6 +326,12 @@ static int loader(const struct shell *sh) {
 
 	backup.wait_for_app_magic = 0;
 
+	// Detect a reset from the MCU itself: software or watchdog.
+	uint32_t reset_cause = 0;
+	(void)hwinfo_get_reset_cause(&reset_cause);
+	(void)hwinfo_clear_reset_cause();
+	const bool self_reset = (reset_cause & (RESET_SOFTWARE | RESET_WATCHDOG)) != 0;
+
 	uintptr_t bootanimation_addr = DT_PARTITION_ADDR(DT_NODELABEL(bootanimation));
 
 	struct bootanimation_user_data *user_bootanimation =
@@ -358,10 +365,11 @@ static int loader(const struct shell *sh) {
 			}
 		}
 
-		if (gpio_pin_get_dt(&mpu_booted) == 0) {
+		// No wait after a self reset, or after a flash (flash_sketch.cfg sets the magic).
+		if (!self_reset && gpio_pin_get_dt(&mpu_booted) == 0 && backup.wait_for_app_magic == 0) {
 			matrixBegin();
 			matrixSetGrayscaleBits(8);
-			while (gpio_pin_get_dt(&mpu_booted) == 0) {
+			while (gpio_pin_get_dt(&mpu_booted) == 0 && backup.wait_for_app_magic == 0) {
 				matrixPlay(_bootanimation, _bootanimation_len);
 			}
 			matrixPlay(_bootanimation_end, _bootanimation_end_len);
