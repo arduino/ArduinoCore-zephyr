@@ -254,6 +254,8 @@ struct backup_store {
 	uint32_t magic;
 	uint8_t fan_control_buffer[256];
 	uint8_t leds_control_buffer[256];
+	uint8_t pca9555_regs[8];
+	uint16_t leds_state;
 };
 __stm32_backup_sram_section struct backup_store backup;
 #endif
@@ -313,21 +315,10 @@ SYS_INIT(enable_cannectivity, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/drivers/pwm.h>
 #include <zephyr/drivers/i2c.h>
-#include <zephyr/drivers/i2c/target/eeprom.h>
+#include <stm32_ll_i2c.h>
 
-static const struct device *fan_eeprom = DEVICE_DT_GET(DT_NODELABEL(fan_control));
-static const struct device *gpio_eeprom = DEVICE_DT_GET(DT_NODELABEL(gpio_control));
 static const struct device *fan_pwm = DEVICE_DT_GET(DT_NODELABEL(pwm16));
 static const struct device *fan_tach = DEVICE_DT_GET(DT_NODELABEL(pwm14));
-
-static void on_fan_changed(const struct device *dev, void *user_data) {
-	size_t size = eeprom_target_get_size(dev);
-	/* Read all eeprom memory and backup it */
-	eeprom_target_read_data(dev, 0, backup.fan_control_buffer, size);
-	/* Read fan speed and set PWM value */
-	const uint8_t data = backup.fan_control_buffer[0x30];
-	pwm_set(fan_pwm, 1, PWM_USEC(2550), PWM_USEC(data * 10), PWM_POLARITY_NORMAL);
-}
 
 static const struct gpio_dt_spec led0g =
 	GPIO_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), builtin_led_gpios, 0);
@@ -354,26 +345,133 @@ static const struct gpio_dt_spec led3b =
 static const struct gpio_dt_spec led3r =
 	GPIO_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), builtin_led_gpios, 11);
 
-// Driver expects order in RGB
+// LED channel N (bit N of the state), in RGB order for each LED.
 static const struct gpio_dt_spec *leds[] = {&led0r, &led0g, &led0b, &led1r, &led1g, &led1b,
 											&led2r, &led2g, &led2b, &led3r, &led3g, &led3b};
 
-void configure_leds(const uint8_t *leds_control_buffer) {
-	for (size_t i = 0; i < sizeof(leds) / sizeof(leds[0]); i++) {
-		const struct gpio_dt_spec *led = leds[i];
-		uint8_t reg = 0x14 + (i / 4);
-		uint8_t mask = 0x3 << ((i % 4) * 2);
-		gpio_pin_configure_dt(led, GPIO_OUTPUT);
-		gpio_pin_set_dt(led, (backup.leds_control_buffer[reg] & mask) == 0 ? 0 : 1);
+// One I2C target emulates 3 devices, selected by the matched address: EMC2305 fan (0x2f,
+// OAR1), PCA9635 LEDs (0x22, OAR2) and PCA9555 GPIOs (0x23, OAR2 mask).
+enum {
+	EMU_FAN,
+	EMU_PCA9635,
+	EMU_PCA9555
+};
+
+static struct {
+	struct i2c_target_config cfg;
+	uint8_t dev;
+	bool first_byte;
+	bool changed;
+	uint8_t idx[3];
+} emu;
+
+static I2C_TypeDef *const emu_i2c = (I2C_TypeDef *)DT_REG_ADDR(DT_NODELABEL(i2c1));
+
+static void set_leds(uint16_t state) {
+	backup.leds_state = state;
+	for (size_t i = 0; i < ARRAY_SIZE(leds); i++) {
+		gpio_pin_configure_dt(leds[i], GPIO_OUTPUT);
+		gpio_pin_set_dt(leds[i], (state & BIT(i)) != 0);
 	}
 }
 
-static void on_gpio_changed(const struct device *dev, void *user_data) {
-	size_t size = eeprom_target_get_size(dev);
-	eeprom_target_read_data(dev, 0, backup.leds_control_buffer, size);
-	// emulate PCA9635
-	configure_leds(backup.leds_control_buffer);
+static void pca9555_update_inputs(void) {
+	uint8_t *r = backup.pca9555_regs;
+	r[0] = (r[2] & ~r[6]) ^ r[4];
+	r[1] = (r[3] & ~r[7] & 0x0F) ^ r[5];
 }
+
+static void emu_select(void) {
+	const uint8_t addr = LL_I2C_GetAddressMatchCode(emu_i2c) >> 1;
+	emu.dev = addr == 0x2f ? EMU_FAN : addr == 0x23 ? EMU_PCA9555 : EMU_PCA9635;
+}
+
+static uint8_t *emu_reg(void) {
+	const uint8_t idx = emu.idx[emu.dev];
+	switch (emu.dev) {
+	case EMU_FAN:
+		return &backup.fan_control_buffer[idx];
+	case EMU_PCA9555:
+		return &backup.pca9555_regs[idx & 0x07];
+	default:
+		return &backup.leds_control_buffer[idx];
+	}
+}
+
+// PCA9555 registers come in pairs, and the pointer toggles inside a pair.
+static void emu_next_reg(void) {
+	uint8_t *idx = &emu.idx[emu.dev];
+	*idx = emu.dev == EMU_PCA9555 ? ((*idx & 0x07) ^ 1) : (uint8_t)(*idx + 1);
+}
+
+static int emu_write_requested(struct i2c_target_config *cfg) {
+	emu_select();
+	emu.first_byte = true;
+	return 0;
+}
+
+static int emu_write_received(struct i2c_target_config *cfg, uint8_t val) {
+	if (emu.first_byte) {
+		emu.idx[emu.dev] = val;
+		emu.first_byte = false;
+		return 0;
+	}
+	// PCA9555 input registers 0x00-0x01 are read-only.
+	if (emu.dev != EMU_PCA9555 || (emu.idx[EMU_PCA9555] & 0x07) >= 2) {
+		*emu_reg() = val;
+		emu.changed = true;
+	}
+	emu_next_reg();
+	return 0;
+}
+
+static int emu_read_requested(struct i2c_target_config *cfg, uint8_t *val) {
+	emu_select();
+	*val = *emu_reg();
+	return 0;
+}
+
+static int emu_read_processed(struct i2c_target_config *cfg, uint8_t *val) {
+	emu_next_reg();
+	*val = *emu_reg();
+	return 0;
+}
+
+static int emu_stop(struct i2c_target_config *cfg) {
+	if (!emu.changed) {
+		return 0;
+	}
+	emu.changed = false;
+
+	if (emu.dev == EMU_FAN) {
+		const uint8_t drive = backup.fan_control_buffer[0x30];
+		pwm_set(fan_pwm, 1, PWM_USEC(2550), PWM_USEC(drive * 10), PWM_POLARITY_NORMAL);
+		return 0;
+	}
+
+	uint16_t state = 0;
+	if (emu.dev == EMU_PCA9555) {
+		const uint8_t *r = backup.pca9555_regs;
+		state = (r[2] | (r[3] << 8)) & ~(r[6] | (r[7] << 8));
+		pca9555_update_inputs();
+	} else {
+		// PCA9635 LEDOUT (0x14-0x16): 2 bits per channel, any mode but OFF is on.
+		for (size_t i = 0; i < ARRAY_SIZE(leds); i++) {
+			const uint8_t mode = backup.leds_control_buffer[0x14 + i / 4] >> ((i % 4) * 2);
+			state |= (mode & 0x3) != 0 ? BIT(i) : 0;
+		}
+	}
+	set_leds(state & BIT_MASK(ARRAY_SIZE(leds)));
+	return 0;
+}
+
+static const struct i2c_target_callbacks emu_callbacks = {
+	.write_requested = emu_write_requested,
+	.write_received = emu_write_received,
+	.read_requested = emu_read_requested,
+	.read_processed = emu_read_processed,
+	.stop = emu_stop,
+};
 
 static volatile uint32_t _period_cycles = 0;
 
@@ -384,11 +482,8 @@ void tacho_capture_callback(const struct device *dev, uint32_t pwm, uint32_t per
 
 void tacho_thd(void *arg1, void *arg2, void *arg3) {
 	while (1) {
-		uint8_t data[0x40];
-		eeprom_target_read_data(fan_eeprom, 0, data, sizeof(data));
-		data[0x3e] = (_period_cycles >> 8) & 0xFF; // Fan 1 tach msb
-		data[0x3f] = _period_cycles & 0xFF;        // Fan 1 tach lsb
-		eeprom_target_write_data(fan_eeprom, 0, data, sizeof(data));
+		backup.fan_control_buffer[0x3e] = (_period_cycles >> 8) & 0xFF; // Fan 1 tach msb
+		backup.fan_control_buffer[0x3f] = _period_cycles & 0xFF;        // Fan 1 tach lsb
 		k_sleep(K_SECONDS(1));
 		_period_cycles = 0;
 		k_sleep(K_SECONDS(1));
@@ -479,10 +574,14 @@ int system_utilities(void) {
 	/* Initializize controllers values to default at power ON */
 	uint32_t reset_cause_id = 0;
 	hwinfo_get_reset_cause(&reset_cause_id);
-	if (reset_cause_id == RESET_POR || backup.magic != 0x67F44F76) {
+	// Change the magic when the backup layout changes (0x67F44F77: PCA9555 added).
+	if (reset_cause_id == RESET_POR || backup.magic != 0x67F44F77) {
 		memset(backup.leds_control_buffer, 0x0, sizeof(backup.leds_control_buffer));
 		memset(backup.fan_control_buffer, 0xFF, sizeof(backup.fan_control_buffer));
-		backup.magic = 0x67F44F76;
+		backup.magic = 0x67F44F77;
+		// PCA9555 reset values: outputs high, polarity normal, all pins inputs.
+		memcpy(backup.pca9555_regs, (uint8_t[]){0, 0, 0xFF, 0xFF, 0, 0, 0xFF, 0xFF}, 8);
+		backup.leds_state = 0;
 		backup.fan_control_buffer[0x27] = 0x00; // Drive fail
 		backup.fan_control_buffer[0x30] = 0x66; // Fan 1 drive
 		backup.fan_control_buffer[0x38] = 0x66; // Fan 1 min drive
@@ -520,34 +619,24 @@ int system_utilities(void) {
 		return 0;
 	}
 
-	/* Fan controller EEPROM driver configuration */
-	if (!device_is_ready(fan_eeprom)) {
+	pca9555_update_inputs();
+	set_leds(backup.leds_state);
+
+	// The driver routes an event to slot 2 only on an exact address match, but to slot 2
+	// always when slot 1 is empty. So register emu in slot 2, then free slot 1.
+	const struct device *i2c = DEVICE_DT_GET(DT_NODELABEL(i2c1));
+	struct i2c_target_config slot1 = {.address = 0x2f, .callbacks = &emu_callbacks};
+	emu.cfg.address = 0x22;
+	emu.cfg.callbacks = &emu_callbacks;
+	if (i2c_target_register(i2c, &slot1) < 0 || i2c_target_register(i2c, &emu.cfg) < 0) {
 		return 0;
 	}
-	eeprom_target_set_changed_callback(fan_eeprom, on_fan_changed, NULL);
-
-	if (i2c_target_driver_register(fan_eeprom) < 0) {
-		return 0;
-	}
-
-	unsigned int size = eeprom_target_get_size(fan_eeprom);
-	eeprom_target_write_data(fan_eeprom, 0, backup.fan_control_buffer, size);
-
-	/* GPIO expander EEPROM driver configuration */
-	if (!device_is_ready(gpio_eeprom)) {
-		return 0;
-	}
-	eeprom_target_set_changed_callback(gpio_eeprom, on_gpio_changed, NULL);
-
-	if (i2c_target_driver_register(gpio_eeprom) < 0) {
-		return 0;
-	}
-
-	size = eeprom_target_get_size(gpio_eeprom);
-	eeprom_target_write_data(gpio_eeprom, 0, backup.leds_control_buffer, size);
-
-	/* Restore LEDs values saved in backup RAM */
-	configure_leds(backup.leds_control_buffer);
+	i2c_target_unregister(i2c, &slot1);
+	LL_I2C_EnableOwnAddress1(emu_i2c);
+	// OA2MSK can change only while OA2EN is 0.
+	LL_I2C_DisableOwnAddress2(emu_i2c);
+	LL_I2C_SetOwnAddress2(emu_i2c, 0x22 << 1, LL_I2C_OWNADDRESS2_MASK01);
+	LL_I2C_EnableOwnAddress2(emu_i2c);
 
 	pwm_configure_capture(fan_tach, 1,
 						  PWM_POLARITY_NORMAL | PWM_CAPTURE_MODE_CONTINUOUS |
