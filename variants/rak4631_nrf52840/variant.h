@@ -9,6 +9,8 @@
 #ifndef _VARIANT_RAK4631_
 #define _VARIANT_RAK4631_
 
+#include <time.h>
+
 /*
  * Internal Pins
  *

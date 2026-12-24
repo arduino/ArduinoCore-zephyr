@@ -23,7 +23,7 @@ compiler.optimization_flags.debug=-g -Os
 compiler.c.cmd={build.crossprefix}gcc
 compiler.c.flags={compiler.optimization_flags} -c {compiler.define} {compiler.warning_flags} {compiler.zephyr.macros} "@{compiler.zephyr.machine_flags_file}" "@{compiler.zephyr.cflags_file}" -fdata-sections -ffunction-sections -MMD
 compiler.c.elf.cmd={build.crossprefix}g++
-compiler.c.elf.flags=-Os -Wl,--gc-sections -Wl,-z,noexecstack "@{compiler.zephyr.machine_flags_file}" -std=gnu++17
+compiler.c.elf.flags=-Wl,--gc-sections -Wl,-z,noexecstack "@{compiler.zephyr.machine_flags_file}" -std=gnu++17
 compiler.S.cmd={build.crossprefix}g++
 compiler.S.flags=-c -x assembler-with-cpp "@{compiler.zephyr.machine_flags_file}"
 compiler.cpp.cmd={build.crossprefix}g++
@@ -520,34 +520,38 @@ tools.jlink.program.cmd.windows="{runtime.platform.path}/debugger/jlink_program.
 
 
 #
-# MCUmgr WRAPPER
+# MCUBOOT-SERIAL
 #
 
-tools.mcumgr.path={runtime.tools.mcumgr.path}
-tools.mcumgr.loader.format=bin
-tools.mcumgr.cmd=mcumgr
-tools.mcumgr.cmd.windows=mcumgr.exe
-tools.mcumgr.conn=--conntype serial --connstring "dev={serial.port},baud=115200,mtu=4096"
+tools.mcuboot-serial.path={runtime.tools.mcuboot-serial.path}
+tools.mcuboot-serial.loader.format=bin
+tools.mcuboot-serial.cmd=mcuboot-serial
+tools.mcuboot-serial.cmd.windows=mcuboot-serial.exe
+tools.mcuboot-serial.conn=--conntype serial --connstring "dev={serial.port},baud=115200,mtu=2048,usb={upload_port.1.vid}:{upload_port.1.pid}"
 
-tools.mcumgr.loader.cmd="{path}/{cmd}" {conn} image upload -n 1 "{upload.artifacts.loader}"
-tools.mcumgr.sketch.cmd="{path}/{cmd}" {conn} image upload -n 2 "{upload.artifacts.sketch}"
-tools.mcumgr.reset.cmd="{path}/{cmd}" {conn} reset
+tools.mcuboot-serial.loader.cmd="{path}/{cmd}" {conn} image upload -n 1 "{upload.artifacts.loader}"
+# Uploads the loader only if MCUboot reports another hash, or no valid loader.
+tools.mcuboot-serial.loader.update.cmd=sh -c 'h=$("$@" image list | sed -n "/slot=0/,/hash:/s/.*hash: //p"); [ -n "$h" ] && od -An -v -tx1 "$0" | tr -d " \n" | grep -q "$h" && echo "Loader is up to date" || exec "$@" image upload -n 1 "$0"' "{upload.artifacts.loader}" "{path}/{cmd}" {conn}
+tools.mcuboot-serial.loader.update.cmd.windows=powershell -NoProfile -Command '$f = "{upload.artifacts.loader}"; $list = (& "{path}/{cmd}" {conn} image list) -join " "; $h = [regex]::Match($list, "slot=0[^=]*hash: (\w+)").Groups[1].Value; if ($h -and [BitConverter]::ToString([IO.File]::ReadAllBytes($f)).Replace("-", "").Contains($h.ToUpper())) { "Loader is up to date" } else { & "{path}/{cmd}" {conn} image upload -n 1 $f; exit $LASTEXITCODE }'
+tools.mcuboot-serial.sketch.cmd="{path}/{cmd}" {conn} image upload -n 3 "{upload.artifacts.sketch}"
+tools.mcuboot-serial.reset.cmd="{path}/{cmd}" {conn} reset
+tools.mcuboot-serial.iap_flash.cmd={tools.mcuboot-serial.bootloader.pattern}
 
 # arduino-cli never sends the 1200-bps touch for burn-bootloader, so the
 # bootloader pattern sends it itself and waits for MCUboot's port.
-tools.mcumgr.touch.cmd=stty -F {serial.port} 1200
-tools.mcumgr.touch.cmd.macosx=stty -f {serial.port} 1200
-tools.mcumgr.touch.cmd.windows=mode {serial.port} BAUD=1200
-tools.mcumgr.wait.cmd=sleep 2
-tools.mcumgr.wait.cmd.windows=powershell -NoProfile -Command Start-Sleep -Seconds 2
+tools.mcuboot-serial.touch.cmd=stty -F {serial.port} 1200
+tools.mcuboot-serial.touch.cmd.macosx=stty -f {serial.port} 1200
+tools.mcuboot-serial.touch.cmd.windows=mode {serial.port} BAUD=1200
+tools.mcuboot-serial.wait.cmd=sleep 2
+tools.mcuboot-serial.wait.cmd.windows=powershell -NoProfile -Command Start-Sleep -Seconds 2
 
-tools.mcumgr.upload.params.verbose=
-tools.mcumgr.upload.params.quiet=
-tools.mcumgr.upload.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {sketch.cmd} :: run {reset.cmd}
+tools.mcuboot-serial.upload.params.verbose=
+tools.mcuboot-serial.upload.params.quiet=
+tools.mcuboot-serial.upload.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {loader.update.cmd} :: run {sketch.cmd} :: run {reset.cmd}
 
-tools.mcumgr.bootloader.params.verbose=
-tools.mcumgr.bootloader.params.quiet=
-tools.mcumgr.bootloader.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {touch.cmd} :: run {wait.cmd} :: run {loader.cmd} :: run {reset.cmd}
+tools.mcuboot-serial.bootloader.params.verbose=
+tools.mcuboot-serial.bootloader.params.quiet=
+tools.mcuboot-serial.bootloader.pattern="{runtime.tools.scripting-tools.path}/scripting-tools" run {touch.cmd} :: run {wait.cmd} :: run {loader.cmd} :: run {reset.cmd}
 
 
 #

@@ -45,4 +45,5 @@ static int rak_vddh_regout0_3v3(void) {
 	return 0;
 }
 
-SYS_INIT(rak_vddh_regout0_3v3, PRE_KERNEL_1, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
+/* Before double_tap_arm() in MCUboot, which would take this reset for a second tap. */
+SYS_INIT(rak_vddh_regout0_3v3, PRE_KERNEL_1, 0);

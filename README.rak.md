@@ -150,8 +150,7 @@ west patch clean
 west patch -sm rzi clean
 west patch -sm rzi -l zephyr/patches_arduino.yml apply
 west patch apply
-./extra/build.sh rak4631 -S debug         # shell, assertions, runtime stats
-./extra/build.sh rak4631 -S rui-api debug # RUI API and RZI (USP) LoRaWAN stack as well
+./extra/build.sh rak4631 -S rui-api       # RUI API and RZI (USP) LoRaWAN stack as well
 ./extra/build.sh rak4631 -S rui-api opt   # smaller loader
 ```
 
@@ -190,16 +189,16 @@ post-processing tools (`gen-rodata-ld`, `zephyr-sketch-tool`,
 `zephyr-check-size`) that the `{runtime.tools.*}` recipes in
 `platform.txt` resolve against.
 
-### Build the llext-slid and mcumgr tools (one time)
+### Build the llext-slid and mcuboot-serial tools (one time)
 
 The official core does not ship `llext-slid`, which sketch builds run
-after linking, or `mcumgr`, which uploads use. Build them locally with
+after linking, or `mcuboot-serial`, which uploads use. Build them locally with
 Go:
 
 ```shell
 cd ~/rak-arduino-zephyr/ArduinoCore-zephyr
 (cd tools/llext-slid && go build)
-(cd tools/mcumgr && go build)
+(cd tools/mcuboot-serial && go build)
 ```
 
 `llext-slid` changes the sketch only when the loader was built with
@@ -209,7 +208,7 @@ tools in `platform.local.txt`:
 
 ```text
 runtime.tools.llext-slid.path={runtime.platform.path}/tools/llext-slid
-runtime.tools.mcumgr.path={runtime.platform.path}/tools/mcumgr
+runtime.tools.mcuboot-serial.path={runtime.platform.path}/tools/mcuboot-serial
 ```
 
 ### Optional: use the in-repo host tools without installing core
@@ -281,6 +280,130 @@ arduino-cli lib install --git-url https://github.com/RAKWireless/RAK13800-W5100S
 If the Library Manager release was installed earlier, remove it first with
 `arduino-cli lib uninstall RAK13800_W5100S`; otherwise arduino-cli finds two
 copies of the same header.
+
+### Flash layout
+
+MCUboot, the loader and the sketch share the 1 MB flash of the RAK4631. The
+layout is the same as in RZI:
+
+| Partition | Address   | Size   | Contents                             |
+| --------- | --------- | ------ | ------------------------------------ |
+| mcuboot   | `0x00000` | 64 KB  | MCUboot                              |
+| image-0   | `0x10000` | 384 KB | Loader, signed (image 1)             |
+| image-1   | `0x70000` | 384 KB | Update slot for the loader (image 2) |
+| user      | `0xd0000` | 160 KB | Sketch (image 3)                     |
+| storage   | `0xf8000` | 32 KB  | Saved settings and LoRaWAN data      |
+
+With `-S rui-api`, the last 8 KB of the storage (`0xfe000`) hold the LoRaWAN
+context of RZI.
+
+Uploads write the loader and the sketch directly to their partitions (single
+bank). MCUboot can also install a signed loader from `image-1` (dual bank).
+This slot is reserved for updates such as LoRaWAN FUOTA, which the core does
+not support yet.
+
+The layout is defined in
+`variants/rak4631_nrf52840/rak4631_nrf52840_partitions.dtsi`.
+
+### Flash with a RAKDAP1
+
+A RAKDAP on the SWD pins can write MCUboot,
+the loader and the sketch.
+
+`./extra/build.sh` must have built the loader, because the commands take
+MCUboot, the loader and the sketch address from that build. OpenOCD comes
+with the core installed above. To use another one, set its folder in
+`platform.local.txt`:
+
+```text
+runtime.tools.openocd-0.12.0-arduino1-static.path=/path/to/openocd
+```
+
+With `arduino-cli`:
+
+```shell
+# MCUboot
+arduino-cli burn-bootloader -b rak:zephyr:rak4631 -P cmsis-dap
+
+# Loader and sketch
+arduino-cli compile -b rak:zephyr:rak4631 sketch/arduino_blinky
+arduino-cli upload -b rak:zephyr:rak4631 -P cmsis-dap sketch/arduino_blinky
+```
+
+In the Arduino IDE, select the board and then
+`Tools > Programmer > ARM CMSIS-DAP compatible`:
+
+- `Tools > Burn Bootloader` writes MCUboot.
+- `Sketch > Upload Using Programmer` writes the loader and the sketch. The
+  normal `Upload` button still uses USB.
+
+Each command leaves the other parts and the saved settings alone. The upload
+writes the loader or the sketch only if it differs from the one on the board.
+After a change of the flash map, write all three parts.
+
+If OpenOCD reports `AP lock engaged`, the chip is locked, for example after a
+failed MCUboot update. pyOCD unlocks it and writes MCUboot:
+
+```shell
+pyocd load -t nrf52840 firmwares/rak4631_nrf52840/mcuboot.hex
+```
+
+This erases the whole chip first, including the saved settings and the LoRaWAN
+keys. Upload the loader and the sketch again afterwards.
+
+### Update MCUboot over USB (burner app)
+
+The burner app replaces the MCUboot on the board without a debug probe. It is
+uploaded over USB in place of the loader, and then writes the MCUboot of the
+last `./extra/build.sh` run. The sketch and the saved settings stay on the
+board.
+
+The board must already run an MCUboot built with the same signing key and
+flash map. For the first install, or after a change of either, use a RAKDAP1.
+
+Do not reset or unplug the board during the update: without a complete
+MCUboot it no longer starts, and only a debug probe can recover it (see
+"Flash with a RAKDAP1").
+
+1. Upload the burner app:
+
+   ```shell
+   arduino-cli burn-bootloader -b rak:zephyr:rak4631 -P burner_app -p <port>
+   ```
+
+2. Wait for the green LED. If it changes once per second, MCUboot is up to
+   date. If it blinks fast, the update failed: write MCUboot with a RAKDAP1.
+
+3. Upload a sketch, which also puts back the loader that the burner app
+   replaced. The port name may have changed:
+
+   ```shell
+   arduino-cli upload -b rak:zephyr:rak4631 -p <port> <sketch>
+   ```
+
+In the Arduino IDE, select the port and run `Tools > Burn Bootloader` with
+`Tools > Programmer > Zephyr burner app (no programmer needed)`. When the LED
+changes once per second, upload a sketch.
+
+### Debug with a RAKDAP1
+
+Breakpoints in a sketch need the static link mode: the debug file of a
+dynamic sketch does not have the final addresses. In the Arduino IDE:
+
+1. Select `Tools > Link mode > Static` and
+   `Tools > Programmer > ARM CMSIS-DAP compatible`.
+2. Turn on `Sketch > Optimize for Debugging`, which adds the debug info.
+3. Run `Sketch > Upload Using Programmer`.
+4. Click `Start Debugging`.
+
+With `arduino-cli`:
+
+```shell
+arduino-cli compile -b rak:zephyr:rak4631:link_mode=static \
+    --optimize-for-debug sketch/arduino_blinky
+arduino-cli upload -b rak:zephyr:rak4631:link_mode=static -P cmsis-dap sketch/arduino_blinky
+arduino-cli debug -b rak:zephyr:rak4631:link_mode=static -P cmsis-dap sketch/arduino_blinky
+```
 
 ## 6. Building Zephyr Samples
 

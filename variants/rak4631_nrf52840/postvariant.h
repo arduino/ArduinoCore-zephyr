@@ -4,9 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#pragma once
-
-#include <time.h>
+#ifndef _POST_VARIANT_RAK4631_
+#define _POST_VARIANT_RAK4631_
 
 #ifdef CONFIG_RAK_RUI_API
 #include <rak/RAKUnifiedApi.h>
@@ -14,3 +13,5 @@
 /* RAK additions to the core live in the 'rak' namespace. */
 using namespace rak;
 #endif
+
+#endif /* _POST_VARIANT_RAK4631_ */

@@ -25,9 +25,9 @@ arduino-cli config set library.enable_unsafe_install true
 arduino-cli lib install --git-url https://github.com/RAKWireless/RAK13800-W5100S.git#1.0.4
 ```
 
-Select the RAK19007 base board (Tools > WisBlock Base > RAK19007), or with
-arduino-cli:
+Select the RAK19007 base board (Tools > RAKwireless WisBlock Base > RAK19007), or
+with arduino-cli:
 
 ```shell
-arduino-cli compile -b rak:zephyr:rak4631 --board-options baseboard=rak19007 sketch/wisblock_rak13800
+arduino-cli compile -b rak:zephyr:rak4631 --board-options rak_baseboard=rak19007 sketch/wisblock_rak13800
 ```

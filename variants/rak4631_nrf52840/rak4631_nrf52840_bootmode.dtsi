@@ -5,46 +5,50 @@
  */
 
 /*
- * Boot-mode retention area, shared by the loader and the MCUboot image.
+ * Retained RAM shared by MCUboot and the loader/sketch:
+ *   0x00  double-tap cookie, double_tap_ret (mcuboot/hooks/double_tap.c)
+ *   0x10  boot mode (1200-bps touch, double tap -> MCUboot serial recovery)
  *
- * It lives in the last 1 KB of SRAM. RAM keeps its content across pin and
+ * It lives in the last 32 bytes of SRAM. RAM keeps its content across pin and
  * software resets and loses it on a power cycle.
  */
+&sram0 {
+	reg = <0x20000000 (DT_SIZE_K(256) - 32)>;
+};
 
 / {
 	chosen {
-		zephyr,boot-mode = &boot_mode0;
+		zephyr,boot-mode = &boot_mode;
 	};
 
-	sram@2003fc00 {
-		compatible = "zephyr,memory-region", "mmio-sram";
-		reg = <0x2003fc00 0x400>;
-		ranges = <0x0 0x2003fc00 0x400>;
-		zephyr,memory-region = "BootMode";
-		status = "okay";
+	reserved-memory {
 		#address-cells = <1>;
 		#size-cells = <1>;
+		ranges;
 
-		bootmode_retained_mem: bootmode_retained_mem {
-			compatible = "zephyr,retained-ram";
-			status = "okay";
-			ranges;
-			#address-cells = <1>;
-			#size-cells = <1>;
+		memory@2003ffe0 {
+			reg = <0x2003ffe0 32>;
 
-			/* 2-byte prefix + 1 boot-mode byte + CRC-8 */
-			boot_mode0: retention@0 {
-				compatible = "zephyr,retention";
+			retained_ram: retainedmem {
+				compatible = "zephyr,retained-ram";
 				status = "okay";
-				reg = <0x0 0x4>;
-				prefix = [52 4b];
-				checksum = <1>;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				double_tap_ret: retention@0 {
+					compatible = "zephyr,retention";
+					status = "okay";
+					reg = <0x0 0x4>;
+				};
+
+				/* 4-byte prefix ("RAK4") + 1 boot-mode byte */
+				boot_mode: retention@10 {
+					compatible = "zephyr,retention";
+					status = "okay";
+					reg = <0x10 0x5>;
+					prefix = [52 41 4b 34];
+				};
 			};
 		};
 	};
-};
-
-/* Hand the last 1 KB to the retained area above. */
-&sram0 {
-	reg = <0x20000000 DT_SIZE_K(255)>;
 };

@@ -14,7 +14,7 @@ Each directory under sketch/ (at any depth, e.g. sketch/rzi/<name>)
 that holds a <name>.ino file is compiled with 'arduino-cli compile
 -b rak:zephyr:<board>' against the loader last built for that board,
 with or without the rui-api snippet. The base
-board is passed as the 'baseboard' board option (menu.baseboard in
+board is passed as the 'rak_baseboard' board option (menu.rak_baseboard in
 boards.txt), which selects the WISBLOCK_BASE_* macro the sketches use.
 
 A sketch that needs a certain board or loader has a sample.yaml with
@@ -62,7 +62,7 @@ class SketchCheck(utils.CheckCommand):
         parser.add_argument(
             "--baseboard",
             metavar="NAME",
-            help="WisBlock base board passed as 'baseboard' board option "
+            help="WisBlock base board passed as 'rak_baseboard' board option "
             "(e.g. rak19007); default: the board's first menu entry",
         )
         return parser
@@ -75,7 +75,7 @@ class SketchCheck(utils.CheckCommand):
 
         options = []
         if args.baseboard:
-            options += ["--board-options", f"baseboard={args.baseboard}"]
+            options += ["--board-options", f"rak_baseboard={args.baseboard}"]
 
         edk = utils.REPO_ROOT / "variants" / variant / "llext-edk"
         if not edk.is_dir():

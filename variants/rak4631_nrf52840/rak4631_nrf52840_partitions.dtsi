@@ -7,9 +7,9 @@
 /*
  * RAK4631 flash layout, shared by the loader and the MCUboot image.
  *
- * MCUboot and the mcumgr image group address the slots through the
- * slot0_partition / slot1_partition labels; the loader addresses the same
- * partitions as code_partition / user_sketch.
+ * MCUboot finds the partitions by their slotN_partition labels:
+ * it installs a loader from slot1 to slot0. The loader uses code_partition
+ * and user_sketch.
  */
 
 /delete-node/ &boot_partition;
@@ -30,18 +30,25 @@
 		slot0_partition: code_partition: partition@10000 {
 			compatible = "zephyr,mapped-partition";
 			label = "image-0";
-			reg = <0x00010000 0x00070000>;
+			reg = <0x00010000 0x00060000>;
 			read-only;
 		};
 
-		/*
-		 * Sketch: a zsk blob, not an MCUboot image. The slot1 label only
-		 * makes it "image 2" for mcumgr direct uploads.
-		 */
-		slot1_partition: user_sketch: partition@80000 {
+		/* Update area: MCUboot requires the same size as slot0. */
+		slot1_partition: partition@70000 {
 			compatible = "zephyr,mapped-partition";
 			label = "image-1";
-			reg = <0x00080000 0x00078000>;
+			reg = <0x00070000 0x00060000>;
+		};
+
+		/*
+		 * Sketch: a zsk blob, not an MCUboot image. The slot2 label only
+		 * makes it "image 3" for mcumgr direct uploads.
+		 */
+		slot2_partition: user_sketch: partition@d0000 {
+			compatible = "zephyr,mapped-partition";
+			label = "user";
+			reg = <0x000d0000 0x00028000>;
 		};
 
 		/*

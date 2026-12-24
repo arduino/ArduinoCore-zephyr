@@ -19,6 +19,7 @@
     "\\.github/workflows/package_core\\.yml",
     "\\.github/workflows/package_tool\\.yml",
     "loader/CMakeLists.txt",
+    "mcuboot/hooks/CMakeLists.txt",
     "^CMakeLists\\.txt$"
   ]
 }
