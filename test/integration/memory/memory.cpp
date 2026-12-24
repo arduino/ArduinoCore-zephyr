@@ -12,7 +12,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-constexpr size_t MIN_BLOCK = 8 * 1024;
+constexpr size_t MIN_BLOCK = 4 * 1024;
 constexpr size_t MIN_STRING = 4 * 1024;
 constexpr size_t MIN_STACK = 2 * 1024;
 constexpr size_t PIECE = 1024;
