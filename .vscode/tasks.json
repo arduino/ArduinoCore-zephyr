@@ -6,26 +6,24 @@
             "ZEPHYR_TOOLCHAIN_VARIANT": "${config:ZEPHYR_TOOLCHAIN_VARIANT}",
             "ZEPHYR_SDK_INSTALL_DIR": "${config:ZEPHYR_SDK_INSTALL_DIR}",
             // ------------------------------------ //
-            // "BOARD_ARD": "rak4631",
-            // "BOARD_WEST": "rak4631/nrf52840",
-            // "VARIANT": "rak4631_nrf52840",
-            // "BOARD_OPTIONS": ",baseboard=rak19007",
-            // "DEVICE": "nrf52840",
+            "BOARD_ARD": "rak4631",
+            "BOARD_WEST": "rak4631/nrf52840",
+            "VARIANT": "rak4631_nrf52840",
+            "BOARD_OPTIONS": ",rak_baseboard=rak19007",
+            "DEVICE": "nrf52840",
             // ------------------------------------ //
-            "BOARD_ARD": "mps2_an386",
-            "BOARD_WEST": "mps2/an386",
-            "VARIANT": "mps2_an386",
-            "BOARD_OPTIONS": ",baseboard=rak19007",
-            "DEVICE": "",
+            // "BOARD_ARD": "mps2_an386",
+            // "BOARD_WEST": "mps2/an386",
+            // "VARIANT": "mps2_an386",
+            // "BOARD_OPTIONS": ",rak_baseboard=rak19007",
+            // "DEVICE": "",
             // ------------------------------------ //
-            "SKETCH": "sketch/rui_api_timer",
-            // "SKETCH": "sketch/rzi/periodical_uplink",
-            // "SKETCH": "test/arduino_cpputest",
+            "SKETCH": "sketch/arduino_led_breathing",
             "SKETCH_DEBUG": "false",
             // ------------------------------------ //
             "SAMPLE": "samples/blinky_arduino",
             // ------------------------------------ //
-            "SERIAL_PORT": "/dev/cu.usbmodem1101"
+            "SERIAL_PORT": "/dev/cu.usbmodem101"
         },
         "cwd": "${workspaceFolder}"
     },
@@ -70,15 +68,14 @@
             "problemMatcher": []
         },
         {
-            // Board in MCUboot serial recovery (double-tap reset); MCUboot itself needs J-Link.
-            "label": "Loader: Upload (mcumgr)",
+            "label": "Loader: Flash (pyOCD)",
             "type": "shell",
-            "command": "arduino-cli",
+            "command": "west",
             "args": [
-                "burn-bootloader",
-                "-b", "rak:zephyr:${BOARD_ARD}",
-                "-P", "mcumgr",
-                "-p", "${SERIAL_PORT}"
+                "flash",
+                "-d", "build/${VARIANT}",
+                "-r", "pyocd",
+                "--no-rebuild"
             ],
             "problemMatcher": []
         },
@@ -103,6 +100,17 @@
             "problemMatcher": []
         },
         {
+            "label": "Loader: RTT (pyOCD)",
+            "type": "shell",
+            "command": "west",
+            "args": [
+                "rtt",
+                "-d", "build/${VARIANT}",
+                "-r", "pyocd"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "Loader: Clean",
             "type": "shell",
             "command": "rm",
@@ -121,6 +129,29 @@
                 "boards.local.txt-e",
                 "platform.local.txt-e",
                 "loader/VERSION"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MCUboot: Flash (RAKDAP1)",
+            "type": "shell",
+            "command": "arduino-cli",
+            "args": [
+                "burn-bootloader",
+                "-b", "rak:zephyr:${BOARD_ARD}",
+                "-P", "cmsis-dap"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MCUboot: Update (USB)",
+            "type": "shell",
+            "command": "arduino-cli",
+            "args": [
+                "burn-bootloader",
+                "-b", "rak:zephyr:${BOARD_ARD}",
+                "-P", "mcuboot-serial",
+                "-p", "${SERIAL_PORT}"
             ],
             "problemMatcher": []
         },
@@ -156,7 +187,7 @@
         {
             "label": "Sketch: Flash (pyOCD)",
             "type": "shell",
-            "command": "pyocd load -t ${DEVICE} -a 0x80000 ${SKETCH}/build/rak.zephyr.${BOARD_ARD}/$(basename ${SKETCH}).ino.elf-zsk.bin",
+            "command": "pyocd load -t ${DEVICE} -a 0xd0000 ${SKETCH}/build/rak.zephyr.${BOARD_ARD}/$(basename ${SKETCH}).ino.elf-zsk.bin",
             "problemMatcher": []
         },
         {
@@ -172,7 +203,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Sketch: Upload (mcumgr)",
+            "label": "Sketch: Upload (USB)",
             "type": "shell",
             "command": "arduino-cli",
             "args": [
@@ -181,6 +212,30 @@
                 "-p", "${SERIAL_PORT}",
                 "--input-dir", "${SKETCH}/build/rak.zephyr.${BOARD_ARD}",
                 "${SKETCH}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Sketch: Upload (RAKDAP1)",
+            "type": "shell",
+            "command": "arduino-cli",
+            "args": [
+                "upload",
+                "-b", "rak:zephyr:${BOARD_ARD}",
+                "-P", "cmsis-dap",
+                "--input-dir", "${SKETCH}/build/rak.zephyr.${BOARD_ARD}",
+                "${SKETCH}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Sketch: Monitor",
+            "type": "shell",
+            "command": "arduino-cli",
+            "args": [
+                "monitor",
+                "-p", "${SERIAL_PORT}",
+                "-c", "baudrate=115200"
             ],
             "problemMatcher": []
         },
@@ -240,6 +295,25 @@
             "problemMatcher": []
         },
         {
+            "label": "Flash All (RAKDAP1)",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "MCUboot: Flash (RAKDAP1)",
+                "Sketch: Upload (RAKDAP1)"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Board: List",
+            "type": "shell",
+            "command": "arduino-cli",
+            "args": [
+                "board",
+                "list"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "Test: Unit (Twister)",
             "type": "shell",
             "command": "west",
@@ -270,13 +344,7 @@
                 "--device-testing",
                 "--device-serial", "${SERIAL_PORT}",
                 "--flash-before",
-                "--flash-command", "extra/rak/twister_flash.sh,${DEVICE},0x80000"
-            ],
-            "dependsOrder": "sequence",
-            "dependsOn": [
-                "Clean",
-                "Loader: Build",
-                "Loader: Flash (J-Link)"
+                "--flash-command", "extra/rak/twister_flash.sh,${DEVICE},0xd0000"
             ],
             "problemMatcher": []
         },
