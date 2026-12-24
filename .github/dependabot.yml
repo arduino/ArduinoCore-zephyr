@@ -24,7 +24,7 @@ updates:
       interval: "weekly"
 
   - package-ecosystem: "gomod"
-    directory: "/tools/mcumgr"
+    directory: "/tools/mcuboot-serial"
     schedule:
       interval: "weekly"
 
