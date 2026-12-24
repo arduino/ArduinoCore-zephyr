@@ -3,10 +3,11 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Double tap of the reset button into MCUboot's USB DFU, built into MCUboot
- * only. The first reset arms a cookie in retained RAM and keeps it armed for
- * DOUBLE_TAP_WINDOW_MS; a reset inside that window finds it and sets the
- * retention boot mode, which dfu_boot_mode.c turns into USB DFU.
+ * Double tap of the reset button into MCUboot's USB DFU or serial recovery,
+ * built into MCUboot only. The first reset arms a cookie in retained RAM and
+ * keeps it armed for DOUBLE_TAP_WINDOW_MS; a reset inside that window finds it
+ * and sets the retention boot mode, which dfu_boot_mode.c turns into USB DFU
+ * and MCUboot itself (CONFIG_BOOT_SERIAL_BOOT_MODE) into serial recovery.
  *
  * The cookie is the "double_tap_ret" retention area of the board, at the start
  * of its retained-RAM device, next to the zephyr,boot-mode area.
@@ -87,11 +88,13 @@ static bool reset_by_button(void) {
 
 /* Before main(), which is where MCUboot reads (and clears) the boot mode. */
 static int double_tap_check(void) {
-	if (tapped) {
+	bool button = reset_by_button();
+
+	if (tapped && button) {
 		(void)bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
 	} else {
 		/* Hold the window open so a second tap finds the cookie armed. */
-		if (reset_by_button()) {
+		if (button) {
 			k_msleep(DOUBLE_TAP_WINDOW_MS);
 		}
 		(void)retained_mem_write(retained_ram, DOUBLE_TAP_OFFSET, double_tap_clear,

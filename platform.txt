@@ -304,7 +304,7 @@ tools.openocd.upload.pattern="{path}/{cmd}" -s "{path}/share/openocd/scripts/" {
 
 tools.openocd.program.params.verbose=-d2
 tools.openocd.program.params.quiet=-d0
-tools.openocd.program.pattern="{path}/{cmd}" {program.verbose} -s "{path}/share/openocd/scripts/" -f interface/{programmer.protocol}.cfg -f "{programmer.transport_script}" {swd_flash.config} -c "set filename0 "{program.artifacts.loader}"" -c "set filename1 "{program.artifacts.sketch}"" -c "set offset [expr {upload.address} + {upload.offset}]" -f "{runtime.platform.path}/debugger/flash_sketch.cfg"
+tools.openocd.program.pattern="{path}/{cmd}" {program.verbose} -s "{path}/share/openocd/scripts/" -f interface/{programmer.protocol}.cfg -f "{programmer.transport_script}" {swd_flash.config} -c "set filename0 "{program.artifacts.loader}"" -c "set filename1 "{program.artifacts.sketch}"" -c "set offset [expr {{upload.address} + {upload.offset}}]" -f "{runtime.platform.path}/debugger/flash_sketch.cfg"
 
 tools.openocd.bootloader.params.verbose=-d2
 tools.openocd.bootloader.params.quiet=-d0

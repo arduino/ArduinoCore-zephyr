@@ -1,8 +1,10 @@
 # Adding custom boards/variants
 
-- Boards already supported by Zephyr can be added to the variants folder as outlined in this documentation.
-- Custom boards can first be added by following the [official Zephyr porting guide](https://docs.zephyrproject.org/latest/hardware/porting/board_porting.html).
-Once completed, continue here by adding a variant for your custom board.
+- Boards already supported by Zephyr can be added to the variants folder as outlined in this
+  documentation.
+- Custom boards can first be added by following the
+  [official Zephyr porting guide](https://docs.zephyrproject.org/latest/hardware/porting/board_porting.html).
+  Once completed, continue here by adding a variant for your custom board.
 
 ## Supported Boards/variants
 
@@ -12,6 +14,7 @@ Once completed, continue here by adding a variant for your custom board.
 - [X] Beagleconnect Freedom
 
 ## Planned Support: (TODO)
+
 - [ ] Particle Xenon
 - [ ] Arduino mkrzero
 - [ ] TI-CC3220SF LaunchXL
@@ -23,9 +26,9 @@ This module uses the board name (supplied at build time by the `-b
 arduino_nano_33_ble` flag) to correctly map Arduino pin names/numbers to the
 target board. To add board support:
 
-1. This project is structured in a way so as to isolate the variants from the core API. Thus, whenever a new board
-needs to be added it needs to be done in the `variants/` folder.
-Add a folder inside of the variants folder that matches the name of your board.
+1. This project is structured in a way so as to isolate the variants from the core API. Thus,
+   whenever a new board needs to be added it needs to be done in the `variants/` folder. Add a
+   folder inside of the variants folder that matches the name of your board.
 2. Add an overlay file that matches the name of the board.
 3. Add a `variant.h` file.
 
@@ -66,10 +69,11 @@ Arduino header label (usually either `&arduino_header` or `&arduino_nano_header`
 and the `gpio_map` number. The second number is used to add GPIO flags and may
 safely be left as zero.
 
-For example, creating an overlay file for the Nordic nRF52840 Development Kit
-uses [the Arduino header definitions](https://github.com/zephyrproject-rtos/zephyr/blob/6f8ee2cdf7dd4d746de58909204ea0ce156d5bb4/boards/arm/nrf52840dk_nrf52840/nrf52840dk_nrf52840.dts#L74-L101), beginning with the first digital pin:
+For example, creating an overlay file for the Nordic nRF52840 Development Kit uses
+[the Arduino header definitions](https://github.com/zephyrproject-rtos/zephyr/blob/6f8ee2cdf7dd4d746de58909204ea0ce156d5bb4/boards/arm/nrf52840dk_nrf52840/nrf52840dk_nrf52840.dts#L74-L101),
+beginning with the first digital pin:
 
-```
+```dts
 / {
 	zephyr,user {
 		digital-pin-gpios = <&arduino_header 6 0>, /* Digital */
@@ -103,7 +107,7 @@ that redirects to printk().
 
 The following example instantiates `Serial` and `Serial1` with each `uart0` and `uart1`.
 
-```
+```dts
 / {
        zephyr,user {
                serials = <&uart0>, <&uart1>;
@@ -124,7 +128,7 @@ to i2c exposed in the connector.
 
 The following example instantiates `Wire` and `Wire1` with each `i2c0` and `i2c1`.
 
-```
+```dts
 / {
        zephyr,user {
                i2cs = <&i2c0 &i2c1>;
@@ -151,7 +155,7 @@ to define `LED_BUILTIN`.
 For example, in the case of the 13th digital pin connected to the onboard LED,
 define `builtin-led-gpios` as follows.
 
-```
+```dts
 / {
 	zephyr,user {
 		builtin-led-gpios = <&arduino_nano_header 13 0>;
