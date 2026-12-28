@@ -33,13 +33,14 @@ static inline int init_eth_clock() {
 }
 
 int EthernetClass::begin(uint8_t *mac, unsigned long timeout, unsigned long responseTimeout) {
-	(void)timeout;
 	(void)responseTimeout;
 	if (hardwareStatus() != EthernetOk) {
 		return 0;
 	}
 	setMACAddress(mac);
-	return NetworkInterface::begin();
+
+	NetworkInterface::begin(true, 0, timeout);
+	return (netif->config.dhcpv4.state == NET_DHCPV4_BOUND) ? 1 : 0;
 }
 
 int EthernetClass::maintain() {
