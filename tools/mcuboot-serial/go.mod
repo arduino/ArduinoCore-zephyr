@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/arduino/ArduinoCore-zephyr/tools/lib/cli v0.0.0
-	github.com/fxamacker/cbor/v2 v2.9.4
+	github.com/fxamacker/cbor/v2 v2.10.0
 	go.bug.st/serial v1.8.0
 )
 
