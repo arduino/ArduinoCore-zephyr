@@ -84,16 +84,17 @@ int formatPartition(unsigned int partition_id, int fs_type) {
     return 0;
 }
 
+#if CONFIG_ARDUINO_CACERT_LOCATION_FS
 int flashCertificates() {
     Serial.print("Certificate size: ");
-    Serial.print(cacert_pem_len);
+    Serial.print(global_cacert_len);
     Serial.println(" bytes");
 
     struct fs_file_t file;
     fs_file_t_init(&file);
 
     Serial.println("Opening /wlan:/cacert.pem for writing...");
-    int rc = fs_open(&file, "/wlan:/cacert.pem", FS_O_CREATE | FS_O_WRITE);
+    int rc = fs_open(&file, CONFIG_ARDUINO_CACERT_LOCATION_FS_FILENAME, FS_O_CREATE | FS_O_WRITE);
     if (rc != 0) {
         Serial.print("Error opening cacert.pem: ");
         Serial.println(rc);
@@ -101,7 +102,7 @@ int flashCertificates() {
     }
 
     Serial.println("Writing certificates...");
-    ssize_t ret = fs_write(&file, cacert_pem, cacert_pem_len);
+    ssize_t ret = fs_write(&file, global_cacert, global_cacert_len);
     if (ret < 0) {
         Serial.print("Error writing certificates: ");
         Serial.println(ret);
@@ -121,6 +122,7 @@ int flashCertificates() {
     Serial.println("Certificates written successfully!");
     return 0;
 }
+#endif /* CONFIG_ARDUINO_CACERT_LOCATION_FS */
 
 #if defined(CONFIG_AIROC_WIFI_CUSTOM)
 int flashWiFiFirmware() {
@@ -288,10 +290,12 @@ void setup() {
             return;
         }
 
+#if CONFIG_ARDUINO_CACERT_LOCATION_FS
         Serial.println("\nDo you want to restore the TLS certificates? Y/[n]");
         if (waitResponse() && flashCertificates()) {
             return;
         }
+#endif /* CONFIG_ARDUINO_CACERT_LOCATION_FS */
     }
 
     // Format Partition 2: OTA

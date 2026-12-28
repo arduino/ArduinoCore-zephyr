@@ -160,3 +160,4 @@ config LOADER_TRIAL_WINDOW_MS
 
 rsource "ota/Kconfig"
 rsource "Kconfig.arduino_iotcloud"
+rsource "Kconfig.cacert"
