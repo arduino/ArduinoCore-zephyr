@@ -100,6 +100,12 @@ void arduino::ZephyrSerial::IrqHandler() {
 		length = uart_fifo_read(uart, buf, min(sizeof(buf), space));
 		if (length > 0) {
 			ring_buf_put(&rx.ringbuf, &buf[0], length);
+			/* Called with rx.lock held: the callback object is never copied
+			 * here (that could allocate) and can't be replaced meanwhile.
+			 */
+			if (rxISRCallback) {
+				rxISRCallback(&buf[0], static_cast<size_t>(length));
+			}
 		}
 		k_spin_unlock(&rx.lock, key);
 		if (length <= 0) {
@@ -148,6 +154,16 @@ void arduino::ZephyrSerial::rxUnthrottleLocked() {
 		rxThrottled = false;
 		uart_irq_rx_enable(uart);
 	}
+}
+
+void arduino::ZephyrSerial::onReceiveISR(RxISRCallback callback) {
+	/* swap() never allocates: the previous callback is destroyed (and its
+	 * memory possibly freed) when the parameter goes out of scope, after the
+	 * lock has been released.
+	 */
+	k_spinlock_key_t key = k_spin_lock(&rx.lock);
+	rxISRCallback.swap(callback);
+	k_spin_unlock(&rx.lock, key);
 }
 
 int arduino::ZephyrSerial::available() {
