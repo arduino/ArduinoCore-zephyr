@@ -605,6 +605,9 @@ jobs:
   # See ci_collect_data.py and ci_report_summary.py for details.
 
   verify-core:
+    # 'verify-core' is a required check, matched by name on the head commit of
+    # the PR: use another name on pushes, so only the PR run can satisfy it
+    name: ${{ github.event_name == 'pull_request' && 'verify-core' || 'verify-core (push)' }}
     runs-on: ubuntu-latest
     needs:
       - build-env
