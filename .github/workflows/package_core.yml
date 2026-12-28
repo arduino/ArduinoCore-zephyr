@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - '**'
+      - '!dependabot/**' # already covered by pull_request
     tags-ignore:
       - 'tools/**' # do not run on tags created for tool releases
   pull_request:
@@ -705,7 +706,7 @@ jobs:
         env:
           PACKAGE_INDEX_URL: ${{ needs.package-index.outputs.PACKAGE_INDEX_URL }}
           # the pushes uploaded to ci-builds (see ci-builds-upload)
-          CI_BUILDS_PAGE: ${{ (github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/')) && 'https://arduino.github.io/core-ci-builds/' || '' }}
+          CI_BUILDS_PAGE: ${{ (github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !contains(github.ref_name, '/')) && 'https://arduino.github.io/core-ci-builds/' || '' }}
         run: |
           # the ci-builds page, filtered on this build
           CI_BUILDS_LINK=${CI_BUILDS_PAGE:+${CI_BUILDS_PAGE}?q=$(jq -rn --arg v "$CORE_VER" '$v | @uri')}
@@ -861,7 +862,7 @@ jobs:
           && needs.build-env.result == 'success'
           && needs.package-core.result == 'success'
           && needs.verify-core.result == 'success'
-          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !contains(github.ref_name, '/') }}
     needs:
       - build-env
       - package-core
@@ -987,7 +988,7 @@ jobs:
           && needs.verify-core.result == 'success'
           && needs.prepare-json.result == 'success'
           && needs.publish-core.result == 'success'
-          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !startsWith(github.ref_name, 'dependabot/') }}
+          && github.event_name == 'push' && github.repository == 'arduino/ArduinoCore-zephyr' && !contains(github.ref_name, '/') }}
     runs-on: ubuntu-latest
     needs:
       - build-env
