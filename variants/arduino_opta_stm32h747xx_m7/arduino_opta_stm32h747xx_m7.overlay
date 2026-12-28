@@ -172,6 +172,13 @@
 	};
 };
 
+&bt_hci_uart {
+	murata-1dx {
+		fw-download-speed = <3000000>;
+		hci-operation-speed = <3000000>;
+	};
+};
+
 &sram1 {
 	reg = <0x30000000 DT_SIZE_K(256)>;
 };
