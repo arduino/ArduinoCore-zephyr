@@ -36,6 +36,7 @@ manifest:
           - nanopb
           - lvgl
           - fatfs
+          - loramac-node
           - picolibc
           - zcbor
         path-allowlist:
