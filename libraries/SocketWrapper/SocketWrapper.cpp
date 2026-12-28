@@ -297,10 +297,15 @@ int ZephyrSocketWrapper::recv(uint8_t *buffer, size_t size, int flags) {
 
 	// TODO: see available()
 	if (ssl_sock_temp_char != -1) {
-		int ret = ::recv(*sock_fd, &buffer[1], size - 1, flags);
+		if (size == 0) {
+			return 0;
+		}
+		// The stashed byte is returned even if reading the rest fails: the
+		// error, if persistent, is reported by the next call
+		int ret = (size > 1) ? ::recv(*sock_fd, &buffer[1], size - 1, flags) : 0;
 		buffer[0] = ssl_sock_temp_char;
 		ssl_sock_temp_char = -1;
-		return ret + 1;
+		return (ret > 0) ? ret + 1 : 1;
 	}
 	return ::recv(*sock_fd, buffer, size, flags);
 }
