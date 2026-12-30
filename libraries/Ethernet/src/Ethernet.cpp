@@ -47,10 +47,9 @@ int EthernetClass::maintain() {
 }
 
 int EthernetClass::begin(uint8_t *mac, IPAddress ip) {
-	IPAddress dns = ip;
-	dns[3] = 1;
-
-	auto ret = begin(mac, ip, dns);
+	// No DNS server given: keep the current one (the default, or one set
+	// with setDnsServerIP())
+	auto ret = begin(mac, ip, arduino::INADDR_NONE);
 	return ret;
 }
 
