@@ -64,7 +64,7 @@ elif [ "$GITHUB_EVENT_NAME" == "pull_request" ]; then
 elif [[ "$GITHUB_REF" =~ ^refs/(heads|tags)/(.*) ]]; then
 	# CI build for a branch or tag push, lowest precedence
 	KIND="${BASH_REMATCH[1]%s}" # "heads" -> "head", "tags" -> "tag"
-	NAME="${BASH_REMATCH[2]//\//-}" # replace slashes with dashes
+	NAME="${BASH_REMATCH[2]//[^0-9A-Za-z.-]/-}" # replace chars not allowed in SemVer
 else
 	# unknown CI context
 	echo "Error: unexpected GITHUB_REF '$GITHUB_REF'" >&2
@@ -150,6 +150,19 @@ else
 fi
 
 VERSION="${v_maj}.${v_min}.${v_patch}${v_extra}${v_tweak}"
+
+# Fail early if the result is not valid SemVer: arduino-cli would refuse to
+# load the whole platform. Numeric identifiers cannot have leading zeros,
+# except in the build metadata.
+num='(0|[1-9][0-9]*)'
+prerel="(${num}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+build='[0-9A-Za-z-]+'
+pattern="^${num}\.${num}\.${num}(-${prerel}(\.${prerel})*)?(\+${build}(\.${build})*)?\$"
+if ! [[ $VERSION =~ $pattern ]]; then
+	echo "Error: '$VERSION' is not a valid SemVer version" >&2
+	exit 1
+fi
+
 echo $VERSION
 
 if [ -n "$1" ]; then
